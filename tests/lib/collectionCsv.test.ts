@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CardInventory } from '../../types';
-import { applyCollectionCsv, exportCollectionCsv } from '../../lib/collection/collectionCsv';
+import { DEMO_MOVERS_CSV, applyCollectionCsv, exportCollectionCsv } from '../../lib/collection/collectionCsv';
 
 function card(overrides: Partial<CardInventory> = {}): CardInventory {
   return {
@@ -58,6 +58,64 @@ describe('collectionCsv', () => {
     expect(parsed.error).toBeNull();
     expect(parsed.added).toBe(201);
     expect(parsed.skipped).toBe(0);
+  });
+
+  it('round-trips realized P/L and imports a Market Movers-style demo file', () => {
+    const sold = card({
+      id: 'sold-trout',
+      player: 'Mike Trout',
+      status: 'sold',
+      purchasePrice: 40,
+      salePrice: 25,
+      saleDate: '2026-02-01',
+      realizedGainLoss: -15,
+    });
+    const parsed = applyCollectionCsv([sold], exportCollectionCsv([sold]));
+    expect(parsed.error).toBeNull();
+    expect(parsed.inventory.find((row) => row.id === 'sold-trout')).toMatchObject({
+      salePrice: 25,
+      saleDate: '2026-02-01',
+      realizedGainLoss: -15,
+      status: 'sold',
+    });
+
+    const imported = applyCollectionCsv([], DEMO_MOVERS_CSV);
+    expect(imported.error).toBeNull();
+    expect(imported.added).toBe(2);
+    const ohtani = imported.inventory.find((row) => row.player === 'Shohei Ohtani');
+    expect(ohtani).toMatchObject({
+      year: 2018,
+      manufacturer: 'Topps',
+      cardNumber: '150',
+      set: 'Update Base',
+      grade: '10',
+      isGraded: true,
+      gradingCompany: 'PSA',
+      purchasePrice: 900,
+      currentValue: 1400,
+      status: 'active',
+    });
+    const trout = imported.inventory.find((row) => row.player === 'Mike Trout');
+    expect(trout).toMatchObject({
+      grade: '9',
+      gradingCompany: 'PSA',
+      salePrice: 900,
+      saleDate: '2026-01-15',
+      realizedGainLoss: 500,
+      status: 'sold',
+    });
+  });
+
+  it('skips a movers row with a bad sale date and keeps a computed realized loss', () => {
+    const text = [
+      'Player,Year,Purchase Price,Purchase Date,Sale Price,Sale Date',
+      'Bad Date,2020,10,2020-01-01,12,not-a-date',
+      'Loss,2021,40,2021-01-01,25,2026-03-01',
+    ].join('\n');
+    const parsed = applyCollectionCsv([], text);
+    expect(parsed.added).toBe(1);
+    expect(parsed.skipped).toBe(1);
+    expect(parsed.inventory[0]).toMatchObject({ player: 'Loss', realizedGainLoss: -15, status: 'sold' });
   });
 
   it('leaves the book alone when the file is not a collection export', () => {
