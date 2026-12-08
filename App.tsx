@@ -184,6 +184,9 @@ const Signup = lazy(() => import('./pages/Signup.tsx'));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword.tsx'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword.tsx'));
 const PublicPortfolio = lazy(() => import('./pages/PublicPortfolio.tsx'));
+const PublicCardIndex = lazy(() => import('./pages/PublicCardIndex.tsx'));
+const PublicCardPage = lazy(() => import('./pages/PublicCardPage.tsx'));
+const MarketBriefPage = lazy(() => import('./pages/MarketBriefPage.tsx'));
 
 // ─── DAL Initializer ─────────────────────────────────────────────────
 // Initializes the Data Access Layer when auth state is known.
@@ -392,6 +395,9 @@ const App: React.FC = () => {
                       <Route path="/forgot-password" element={<ForgotPassword />} />
                       <Route path="/reset-password" element={<ResetPassword />} />
                       <Route path="/p/:username" element={<PublicPortfolio />} />
+                      <Route path="/c" element={<PublicCardIndex />} />
+                      <Route path="/c/:slug" element={<PublicCardPage />} />
+                      <Route path="/market-brief" element={<MarketBriefPage />} />
 
                       {/* Protected Routes */}
                       <Route path="/*" element={
