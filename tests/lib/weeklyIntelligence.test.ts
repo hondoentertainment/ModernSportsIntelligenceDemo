@@ -75,4 +75,37 @@ describe('weekly intelligence', () => {
       /realized/i
     );
   });
+
+  it('keeps a zero cost or a zero sale in realized P/L', () => {
+    const gifted: CardInventory = {
+      ...held,
+      id: 'gift',
+      player: 'Gift',
+      status: 'sold',
+      purchasePrice: 0,
+      salePrice: 50,
+      realizedGainLoss: undefined,
+    };
+    const giveaway: CardInventory = {
+      ...held,
+      id: 'give',
+      player: 'Giveaway',
+      status: 'sold',
+      purchasePrice: 50,
+      salePrice: 0,
+      realizedGainLoss: undefined,
+    };
+    const report = buildWeeklyIntelligence({
+      inventory: [gifted, giveaway],
+      deals: [],
+      alerts: [],
+      nowMs: NOW,
+    });
+    expect(report.realized.map(row => [row.player, row.realizedUsd, row.saleUsd])).toEqual([
+      ['Gift', 50, 50],
+      ['Giveaway', -50, 0],
+    ]);
+    expect(report.realizedUsd).toBe(0);
+    expect(exportWeeklyCsv(report)).toContain('50');
+  });
 });

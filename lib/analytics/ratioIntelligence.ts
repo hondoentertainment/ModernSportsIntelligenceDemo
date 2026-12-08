@@ -426,7 +426,6 @@ export function outlierKeys(samples: readonly RatioSample[]): Set<string> {
     const q1 = quantile(sorted, 0.25);
     const q3 = quantile(sorted, 0.75);
     const iqr = q3 - q1;
-    if (iqr === 0) continue;
     const low = q1 - 1.5 * iqr;
     const high = q3 + 1.5 * iqr;
     for (const row of rows) {

@@ -51,6 +51,11 @@ function positive(value: number | null | undefined): number | null {
   return value;
 }
 
+function nonnegative(value: number | null | undefined): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return null;
+  return value;
+}
+
 function roundPct(value: number): number {
   return Math.round(value * 10) / 10;
 }
@@ -85,8 +90,8 @@ function realizedOf(card: CardInventory): number | null {
   if (typeof card.realizedGainLoss === 'number' && Number.isFinite(card.realizedGainLoss)) {
     return roundMoney(card.realizedGainLoss);
   }
-  const sale = positive(card.salePrice);
-  const cost = positive(card.purchasePrice);
+  const sale = nonnegative(card.salePrice);
+  const cost = nonnegative(card.purchasePrice);
   if (sale == null || cost == null) return null;
   return roundMoney(sale - cost);
 }
@@ -114,14 +119,14 @@ export function buildWeeklyIntelligence(input: {
   for (const card of input.inventory) {
     const booked = realizedOf(card);
     if (booked != null) {
-      const cost = positive(card.purchasePrice) ?? 0;
+      const cost = nonnegative(card.purchasePrice) ?? 0;
       realizedUsd += booked;
       realized.push({
         id: card.id,
         player: card.player,
         detail: detailOf(card),
         costUsd: cost,
-        saleUsd: positive(card.salePrice),
+        saleUsd: nonnegative(card.salePrice),
         realizedUsd: booked,
       });
     }

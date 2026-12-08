@@ -88,7 +88,7 @@ describe('collectionCsv', () => {
       manufacturer: 'Topps',
       cardNumber: '150',
       set: 'Update Base',
-      grade: 'PSA 10',
+      grade: '10',
       isGraded: true,
       gradingCompany: 'PSA',
       purchasePrice: 900,
@@ -97,6 +97,8 @@ describe('collectionCsv', () => {
     });
     const trout = imported.inventory.find((row) => row.player === 'Mike Trout');
     expect(trout).toMatchObject({
+      grade: '9',
+      gradingCompany: 'PSA',
       salePrice: 900,
       saleDate: '2026-01-15',
       realizedGainLoss: 500,

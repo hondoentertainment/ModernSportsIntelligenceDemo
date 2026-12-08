@@ -162,6 +162,24 @@ function money(value: string): number | null {
   return Math.round(n * 100) / 100;
 }
 
+const IMPORTED_GRADERS = ['PSA', 'BGS', 'SGC', 'CSG', 'HGA'] as const;
+
+function splitImportedGrade(
+  raw: string,
+): { grade: string; graded: boolean; company?: CardInventory['gradingCompany'] } | null {
+  const trimmed = raw.trim().slice(0, 24);
+  if (!trimmed) return null;
+  if (/^raw$/i.test(trimmed)) return { grade: 'Raw', graded: false };
+  const combined = trimmed.match(/^(PSA|BGS|SGC|CSG|HGA|CGC)\s*([0-9]+(?:\.[0-9]+)?)$/i);
+  if (combined) {
+    const company = combined[1]?.toUpperCase() ?? '';
+    const grade = combined[2] ?? trimmed;
+    const known = IMPORTED_GRADERS.find((name) => name === company);
+    return { grade, graded: true, ...(known ? { company: known } : { company: 'Other' as const }) };
+  }
+  return { grade: trimmed.slice(0, 12), graded: /\d/.test(trimmed) };
+}
+
 function signedMoney(value: string): number | null {
   const n = Number(value.replace(/[$,]/g, '').trim());
   if (!Number.isFinite(n) || Math.abs(n) > 1_000_000_000) return null;
@@ -263,7 +281,7 @@ export function applyCollectionCsv(existing: CardInventory[], text: string): Csv
     const set = parallel && !setName.toLowerCase().includes(parallel.toLowerCase())
       ? `${setName} ${parallel}`.trim().slice(0, 80)
       : setName;
-    const grade = cell('grade').slice(0, 16);
+    const importedGrade = splitImportedGrade(cell('grade'));
     const statusCell = cell('status');
     const resolvedStatus = statusCell
       ? status
@@ -292,13 +310,10 @@ export function applyCollectionCsv(existing: CardInventory[], text: string): Csv
     if (salePrice != null) patch.salePrice = salePrice;
     if (saleDateRaw) patch.saleDate = saleDateRaw;
     if (realizedGainLoss != null) patch.realizedGainLoss = realizedGainLoss;
-    if (grade) {
-      patch.grade = grade;
-      patch.isGraded = !/^raw$/i.test(grade);
-      const company = grade.split(/\s+/)[0]?.toUpperCase();
-      if (company === 'PSA' || company === 'BGS' || company === 'SGC') {
-        patch.gradingCompany = company;
-      }
+    if (importedGrade) {
+      patch.grade = importedGrade.grade;
+      patch.isGraded = importedGrade.graded;
+      if (importedGrade.company) patch.gradingCompany = importedGrade.company;
     }
     const id = cell('id');
     const found = id ? byId.get(id) : undefined;

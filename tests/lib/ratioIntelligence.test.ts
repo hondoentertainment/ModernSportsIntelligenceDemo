@@ -300,6 +300,11 @@ describe('ratio desk', () => {
     expect([...outlierKeys(low)]).toContain('player:p0');
     const flat = [2, 2, 2, 2, 2].map((ratio, index) => sample({ id: `f${index}`, kind: 'variation', ratio }));
     expect(outlierKeys(flat).size).toBe(0);
+    const plateau = [2, 2, 2, 2, 2, 100].map((ratio, index) =>
+      sample({ id: `q${index}`, kind: 'grade', ratio }),
+    );
+    expect(outlierKeys(plateau).has('grade:q5')).toBe(true);
+    expect([...outlierKeys(plateau)].filter((key) => key.startsWith('grade:q') && !key.endsWith('q5'))).toEqual([]);
     expect(outlierKeys([sample({ id: 'only', kind: 'grade', ratio: 9 })]).size).toBe(0);
   });
 
