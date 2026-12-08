@@ -22,6 +22,15 @@ const BEACON_URL = import.meta.env.VITE_RUM_BEACON_URL ?? '/api/telemetry/web-vi
 
 let initialized = false;
 
+/** Clean path for beacons. A leftover `#/route` bookmark is reported as `/route`. */
+export function telemetryPage(loc: { pathname: string; search?: string; hash: string }): string {
+  if (loc.hash.startsWith('#/')) {
+    const next = loc.hash.slice(1);
+    if (next.startsWith('/') && !next.startsWith('//')) return next;
+  }
+  return `${loc.pathname}${loc.search ?? ''}`;
+}
+
 export interface WebVitalPayload {
   name: Metric['name'];
   value: number;
@@ -62,7 +71,7 @@ function makeHandler(sample: number) {
       id: metric.id,
       delta: metric.delta,
       navigationType: metric.navigationType,
-      page: typeof location !== 'undefined' ? `${location.pathname}${location.hash}` : 'unknown',
+      page: typeof location !== 'undefined' ? telemetryPage(location) : 'unknown',
       ts: Date.now(),
       sessionSample: sample,
     };

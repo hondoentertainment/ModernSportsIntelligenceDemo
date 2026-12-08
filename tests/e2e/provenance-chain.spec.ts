@@ -24,7 +24,7 @@ test.describe('Provenance Chain registry persistence (/provenance)', () => {
         // flow; the 30s default budget is too tight on cold preview servers.
         test.setTimeout(90_000);
         await enterDemoMode(page);
-        await page.goto('/#/provenance');
+        await page.goto('/provenance');
 
         // The provenance modal opens automatically on mount.
         await expect(

@@ -5,7 +5,7 @@ test.describe('Decision support smoke', () => {
   test('analyst cites comps and the sell desk copies a listing', async ({ page }) => {
     await enterDemoMode(page);
 
-    await page.goto('/#/analyst');
+    await page.goto('/analyst');
     await expect(page.getByRole('heading', { name: /ask the analyst/i })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(/not financial advice/i).first()).toBeVisible();
     await expect(page.getByRole('status', { name: /demo/i }).first()).toBeVisible();
@@ -23,7 +23,7 @@ test.describe('Decision support smoke', () => {
     await expect(page.getByRole('button', { name: /^buy$/i })).toHaveCount(0);
     await expect(page.getByText(/live market movers parity|card ladder parity/i)).toHaveCount(0);
 
-    await page.goto('/#/sell?card=idx-wemby');
+    await page.goto('/sell?card=idx-wemby');
     await expect(page.getByRole('heading', { name: /sell desk/i })).toBeVisible();
     await expect(page.getByText(/not financial advice/i).first()).toBeVisible();
     await expect(page.getByRole('region', { name: /list price/i })).toContainText(/suggested list/i);
@@ -35,7 +35,7 @@ test.describe('Decision support smoke', () => {
     await expect(page.getByRole('button', { name: /copy listing description/i })).toBeVisible();
     await expect(page.getByText(/nothing is posted/i).first()).toBeVisible();
 
-    await page.goto('/#/collection');
+    await page.goto('/collection');
     await page.getByPlaceholder(/query collection players/i).fill('Riley Greene');
     await expect(page.getByRole('link', { name: /ask the analyst/i }).first()).toBeVisible({ timeout: 20_000 });
   });

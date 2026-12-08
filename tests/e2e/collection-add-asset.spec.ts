@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 async function enterDemoMode(page: import('@playwright/test').Page): Promise<void> {
     await page.context().clearCookies();
-    await page.goto('/#/login');
+    await page.goto('/login');
     await page.evaluate(() => {
         localStorage.clear();
         sessionStorage.clear();
@@ -10,18 +10,18 @@ async function enterDemoMode(page: import('@playwright/test').Page): Promise<voi
         localStorage.setItem('msi-guided-tour-completed', JSON.stringify('true'));
     });
     await page.reload();
-    await page.goto('/#/login');
+    await page.goto('/login');
     const demoButton = page.getByRole('button', { name: /demo|enter demo mode/i });
     await expect(demoButton).toBeVisible({ timeout: 15_000 });
     await demoButton.click();
-    await expect(page).toHaveURL(/#\/?$/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
 }
 
 test.describe('Collection — Add Asset', () => {
     test('adds a card from the modal (demo)', async ({ page }) => {
         await enterDemoMode(page);
 
-        await page.goto('/#/collection');
+        await page.goto('/collection');
         await expect(page).toHaveURL(/collection/);
 
         await expect(page.getByRole('heading', { name: /asset repository/i })).toBeVisible({

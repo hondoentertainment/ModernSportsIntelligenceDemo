@@ -24,7 +24,7 @@ export default function PortfolioIndexCompare({ inventory }: Props) {
     >
       <div className="mb-3 flex items-center justify-between gap-3">
         <h3 className="text-sm font-semibold text-white">Portfolio vs index</h3>
-        <a href="#/indexes" className="text-[10px] font-black uppercase tracking-widest text-brand-lime">
+        <a href="/indexes" className="text-[10px] font-black uppercase tracking-widest text-brand-lime">
           Indexes
         </a>
       </div>

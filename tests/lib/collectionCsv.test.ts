@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { CardInventory } from '../../types';
-import { DEMO_MOVERS_CSV, applyCollectionCsv, exportCollectionCsv } from '../../lib/collection/collectionCsv';
+import {
+  DEMO_COLLECTR_CSV,
+  DEMO_MOVERS_CSV,
+  applyCollectionCsv,
+  exportCollectionCsv,
+  previewCollectionCsv,
+} from '../../lib/collection/collectionCsv';
 
 function card(overrides: Partial<CardInventory> = {}): CardInventory {
   return {
@@ -116,6 +122,32 @@ describe('collectionCsv', () => {
     expect(parsed.added).toBe(1);
     expect(parsed.skipped).toBe(1);
     expect(parsed.inventory[0]).toMatchObject({ player: 'Loss', realizedGainLoss: -15, status: 'sold' });
+  });
+
+  it('previews a Collectr export, flags the duplicate, and updates instead of adding a second copy', () => {
+    const preview = previewCollectionCsv([], DEMO_COLLECTR_CSV);
+    expect(preview.error).toBeNull();
+    expect(preview.source).toBe('collectr');
+    expect(preview.mapping.player).toBe('Card Name');
+    expect(preview.rows[0]).toMatchObject({ player: 'Shohei Ohtani', year: 2018, action: 'add', duplicate: false });
+    expect(preview.rows[1]?.duplicate).toBe(true);
+    expect(preview.rows[1]?.confidence).toBeGreaterThanOrEqual(80);
+    const imported = applyCollectionCsv([], DEMO_COLLECTR_CSV);
+    expect(imported.added).toBe(1);
+    expect(imported.updated).toBe(1);
+    expect(imported.inventory.filter((row) => row.player === 'Shohei Ohtani')).toHaveLength(1);
+  });
+
+  it('marks a Market Movers row as a duplicate of a card already in the book', () => {
+    const book = [card({ id: 'ohtani', player: 'Shohei Ohtani', year: 2018, cardNumber: '150', set: 'Update Base' })];
+    const preview = previewCollectionCsv(book, DEMO_MOVERS_CSV);
+    const ohtani = preview.rows.find((row) => row.player === 'Shohei Ohtani');
+    expect(preview.source).toBe('market-movers');
+    expect(ohtani?.duplicate).toBe(true);
+    expect(ohtani?.confidence).toBeGreaterThanOrEqual(80);
+    const imported = applyCollectionCsv(book, DEMO_MOVERS_CSV);
+    expect(imported.updated).toBeGreaterThanOrEqual(1);
+    expect(imported.inventory.filter((row) => row.player === 'Shohei Ohtani')).toHaveLength(1);
   });
 
   it('leaves the book alone when the file is not a collection export', () => {

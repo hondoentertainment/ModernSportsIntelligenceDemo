@@ -15,7 +15,7 @@ test.describe('Audit Trail page (/audit-trail)', () => {
 
     test.beforeEach(async ({ page }) => {
         await enterDemoMode(page);
-        await page.goto('/#/audit-trail');
+        await page.goto('/audit-trail');
     });
 
     test('mounts with heading, stats grid, and Audit Log tab content', async ({ page }) => {

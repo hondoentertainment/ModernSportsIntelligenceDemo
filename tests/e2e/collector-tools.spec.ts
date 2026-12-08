@@ -84,7 +84,7 @@ test.describe('Collector desk tools', () => {
   test('saves a dealer table note on the show trip', async ({ page }) => {
     test.setTimeout(120_000);
     await enterDemoMode(page);
-    await page.goto('/#/local-card-shows');
+    await page.goto('/local-card-shows');
     await expect(page.getByRole('heading', { name: /local card shows/i })).toBeVisible({ timeout: 20_000 });
     await page.getByRole('tab', { name: 'Table notes' }).click();
     const notes = page.getByRole('tabpanel', { name: /table notes for/i });
@@ -109,7 +109,7 @@ test.describe('Collector desk tools', () => {
     await enterDemoMode(page);
     await seedBook(page);
     await page.reload();
-    await page.goto('/#/collection');
+    await page.goto('/collection');
     const chart = page.getByRole('region', { name: 'Portfolio performance' });
     await expect(chart).toBeVisible({ timeout: 20_000 });
     await expect(chart.getByText(/not a live price history/i)).toBeVisible();
@@ -140,6 +140,8 @@ test.describe('Collector desk tools', () => {
     const imported = filePath + '.edited.csv';
     fs.writeFileSync(imported, lines.join('\n'));
     await csv.getByLabel('Import collection CSV').setInputFiles(imported);
+    await expect(csv.getByText(/MSI collection export/i)).toBeVisible();
+    await csv.getByRole('button', { name: /import \d+ rows/i }).click();
     await expect(csv.getByText(/Applied \d+ rows/)).toBeVisible();
     await expect.poll(async () => page.evaluate(() => {
       const rows = JSON.parse(localStorage.getItem('cardx_inventory') || '[]') as Array<{ id?: string; currentValue?: number }>;
@@ -197,7 +199,7 @@ test.describe('Collector desk tools', () => {
     await enterDemoMode(page);
     await seedBook(page);
     await page.reload();
-    await page.goto('/#/local-card-shows');
+    await page.goto('/local-card-shows');
     const line = page.getByRole('checkbox', { name: 'buy Jayson Tatum' }).first();
     await expect(line).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(/budget left/i).first()).toBeVisible();
@@ -240,7 +242,7 @@ test.describe('Collector desk tools', () => {
     await enterDemoMode(page);
     await seedBook(page);
     await page.reload();
-    await page.goto('/#/local-card-shows');
+    await page.goto('/local-card-shows');
     const line = page.getByRole('checkbox', { name: 'buy Jayson Tatum' }).first();
     await expect(line).toBeVisible({ timeout: 20_000 });
     const show = line.locator('xpath=ancestor::li[contains(@class,"rounded-2xl")]').first();
@@ -278,7 +280,7 @@ test.describe('Collector desk tools', () => {
     await enterDemoMode(page);
     await seedBook(page);
     await page.reload();
-    await page.goto('/#/alerts');
+    await page.goto('/alerts');
     const share = page.getByRole('region', { name: 'Want-list share' });
     await expect(share.getByText(/no server copy/i)).toBeVisible({ timeout: 20_000 });
     const link = share.getByLabel('Want-list share link');

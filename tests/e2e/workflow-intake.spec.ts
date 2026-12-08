@@ -29,7 +29,7 @@ test.describe('Scan intake, deals, and weekly intelligence', () => {
   });
 
   test('matches a mocked camera frame and files the picked card', async ({ page }) => {
-    await page.goto('/#/scan-intake');
+    await page.goto('/scan-intake');
     await expect(page.getByRole('heading', { name: /scan/i })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(/not a live vision model/i)).toBeVisible();
 
@@ -46,7 +46,7 @@ test.describe('Scan intake, deals, and weekly intelligence', () => {
 
     const player = (await page.getByRole('heading', { level: 2 }).first().textContent()) ?? '';
     expect(player.trim().length).toBeGreaterThan(1);
-    await page.goto('/#/collection');
+    await page.goto('/collection');
     await page.getByPlaceholder(/query collection players/i).fill(player.trim());
     await expect(page.getByRole('heading', { level: 3, name: player.trim() }).first()).toBeVisible({
       timeout: 15_000,
@@ -54,7 +54,7 @@ test.describe('Scan intake, deals, and weekly intelligence', () => {
   });
 
   test('looks up a demo PSA cert and labels the mock', async ({ page }) => {
-    await page.goto('/#/scan-intake');
+    await page.goto('/scan-intake');
     await page.getByRole('tab', { name: 'Cert' }).click();
     await page.getByLabel('Cert number').fill('12345678');
     await page.getByRole('button', { name: 'Look up cert' }).click();
@@ -63,7 +63,7 @@ test.describe('Scan intake, deals, and weekly intelligence', () => {
   });
 
   test('compares two scan candidates and falls back to catalog search', async ({ page }) => {
-    await page.goto('/#/scan-intake');
+    await page.goto('/scan-intake');
     await page.getByRole('button', { name: 'Match a demo frame' }).click();
     const candidates = page.getByRole('list', { name: 'Catalog candidates' });
     await expect(candidates).toBeVisible();
@@ -80,7 +80,7 @@ test.describe('Scan intake, deals, and weekly intelligence', () => {
   });
 
   test('filters the deals feed and opens the weekly report', async ({ page }) => {
-    await page.goto('/#/deals');
+    await page.goto('/deals');
     await expect(page.getByRole('heading', { name: /deals/i })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(/not a live marketplace/i).first()).toBeVisible();
     await expect(page.getByText(/flag is off/i)).toBeVisible();
@@ -94,7 +94,7 @@ test.describe('Scan intake, deals, and weekly intelligence', () => {
     await page.getByRole('button', { name: 'Save to watchlist' }).click();
     await expect(page.getByText(/shopping list/i)).toBeVisible();
 
-    await page.goto('/#/weekly-intelligence');
+    await page.goto('/weekly-intelligence');
     await expect(page.getByRole('heading', { name: /weekly/i })).toBeVisible();
     await expect(page.getByText(/not a live week/i)).toBeVisible();
     await expect(page.getByRole('region', { name: 'Top deals' })).toContainText(/% under comps/i);
@@ -104,7 +104,7 @@ test.describe('Scan intake, deals, and weekly intelligence', () => {
     await expect(page.getByTestId('demo-hot-list')).toBeVisible();
     await expect(page.getByText(/not the Sports Card Investor Hot List/i)).toBeVisible();
 
-    await page.goto('/#/alerts');
+    await page.goto('/alerts');
     const center = page.getByRole('region', { name: 'Alerts center' });
     await expect(center).toBeVisible({ timeout: 20_000 });
     await expect(center.getByText(/owner-held VAPID/i)).toBeVisible();

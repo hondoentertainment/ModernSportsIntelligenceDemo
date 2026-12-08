@@ -162,7 +162,7 @@ const AnalystWarRoom: React.FC = () => {
                 </div>
                 <p className="text-xs text-slate-500 lg:max-w-xs lg:pt-4">
                     Committee prompts include {formatAgentPreferencesSummary()}. Adjust here or on{' '}
-                    <a href="#/agent-personality" className="text-brand-lime underline-offset-2 hover:underline">
+                    <a href="/agent-personality" className="text-brand-lime underline-offset-2 hover:underline">
                         Agent Personality
                     </a>
                     . Preferences persist in the MSI store.

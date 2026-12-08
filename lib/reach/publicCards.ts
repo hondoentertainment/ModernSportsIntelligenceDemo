@@ -143,6 +143,7 @@ export function listPublicSmokePaths(nowMs: number = PUBLIC_REACH_AS_OF_MS): Pub
   const cards = listPublicCards(nowMs);
   return [
     { id: 'public-cards', label: 'Public cards', path: '/c' },
+    { id: 'how-we-price', label: 'How we price', path: '/how-we-price' },
     { id: 'market-brief', label: 'Market Brief', path: '/market-brief' },
     ...cards.map((card) => ({
       id: `public-card-${card.cardId}`,

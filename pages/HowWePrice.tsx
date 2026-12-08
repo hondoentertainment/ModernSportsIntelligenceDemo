@@ -1,3 +1,6 @@
+import PublicMeta from '../components/PublicMeta';
+import PublicReachLayout from '../components/PublicReachLayout';
+import { howWePriceMeta } from '../lib/reach/publicMeta';
 import {
   COUNT_FULL_AT,
   COUNT_HALF_AT,
@@ -13,6 +16,8 @@ import { DEMO_COMPS_DISCLOSURE, DEMO_COMP_SOURCE } from '../lib/pricing/soldTape
 
 export default function HowWePrice() {
   return (
+    <PublicReachLayout>
+      <PublicMeta meta={howWePriceMeta()} />
     <article className="mx-auto max-w-3xl space-y-8">
       <header className="space-y-3">
         <p className="text-[10px] font-black uppercase tracking-widest text-rose-300">Demo tape</p>
@@ -90,10 +95,11 @@ export default function HowWePrice() {
           not rendered for {DEMO_COMP_SOURCE}.
         </p>
         <p className="text-sm leading-relaxed text-slate-400">
-          Indexes on <a className="text-brand-lime" href="#/indexes">the index desk</a> and movers on{' '}
-          <a className="text-brand-lime" href="#/market-pulse">Market Pulse</a> use the same sales.
+          Indexes on <a className="text-brand-lime" href="/indexes">the index desk</a> and movers on{' '}
+          <a className="text-brand-lime" href="/market-pulse">Market Pulse</a> use the same sales.
         </p>
       </section>
     </article>
+    </PublicReachLayout>
   );
 }

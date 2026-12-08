@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { recordProductEvent } from '../lib/growth/productEvents';
 import { trackQuerySlug } from '../lib/reach/trackSlug';
 import { useAuth } from '../contexts/AuthContext';
 import { getFriendlyAuthMessage } from '../lib/utils/authErrors';
@@ -66,6 +67,7 @@ const Signup: React.FC = () => {
             if (error) {
                 setError(getFriendlyAuthMessage(error));
             } else {
+                recordProductEvent('signup');
                 setSuccess(true);
             }
         } catch (err) {

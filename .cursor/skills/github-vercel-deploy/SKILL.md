@@ -46,7 +46,7 @@ git push origin main
 
 ### vercel.json
 
-Keep config minimal. For Vite + HashRouter (SPA):
+Keep config minimal. For this Vite SPA (browser history, not hash routes):
 
 ```json
 {
@@ -57,19 +57,19 @@ Keep config minimal. For Vite + HashRouter (SPA):
 }
 ```
 
-- **rewrites**: Required for client-side routing (HashRouter uses `#`; standard SPA rewrite still recommended for consistency)
+- **rewrites**: Required so a refresh of `/analyst` serves `index.html`. Keep `/api/*` out of the rewrite. Prerendered HTML is a real file and is served before the rewrite.
 - **outputDirectory**: Must match Vite output (`dist`)
 
 ### Environment Variables
 
 Set in Vercel: Project → Settings → Environment Variables.
 
-| Variable | Environment | Purpose |
-|----------|-------------|---------|
-| `VITE_SUPABASE_URL` | Production, Preview | Supabase project URL |
-| `VITE_SUPABASE_ANON_KEY` | Production, Preview | Supabase anon key |
-| `VITE_GEMINI_API_KEY` | Production, Preview | Gemini AI (if used in build) |
-| `VITE_EBAY_*` | Production, Preview | eBay API (if used) |
+| Variable                 | Environment         | Purpose                      |
+| ------------------------ | ------------------- | ---------------------------- |
+| `VITE_SUPABASE_URL`      | Production, Preview | Supabase project URL         |
+| `VITE_SUPABASE_ANON_KEY` | Production, Preview | Supabase anon key            |
+| `VITE_GEMINI_API_KEY`    | Production, Preview | Gemini AI (if used in build) |
+| `VITE_EBAY_*`            | Production, Preview | eBay API (if used)           |
 
 - Never commit secrets; use Vercel env only
 - Choose Production, Preview, and/or Development per variable
@@ -87,13 +87,13 @@ Set in Vercel: Project → Settings → Environment Variables.
 
 ## Common Issues
 
-| Problem | Fix |
-|---------|-----|
-| 404 on refresh or direct URL | Add SPA rewrite in `vercel.json` |
-| Build fails | Check Node version; add `engines.node` in package.json if needed |
-| Wrong branch deploys | Vercel → Settings → Git → Production Branch |
-| Missing env in build | Ensure vars set for Production or Preview as needed |
-| HashRouter URLs not working | Rewrite `/(.*)` → `/index.html` covers hash routes |
+| Problem                      | Fix                                                              |
+| ---------------------------- | ---------------------------------------------------------------- |
+| 404 on refresh or direct URL | Add SPA rewrite in `vercel.json`                                 |
+| Build fails                  | Check Node version; add `engines.node` in package.json if needed |
+| Wrong branch deploys         | Vercel → Settings → Git → Production Branch                      |
+| Missing env in build         | Ensure vars set for Production or Preview as needed              |
+| 404 on a clean app URL       | Rewrite unknown paths to `/index.html`, and exclude `/api/*`     |
 
 ---
 

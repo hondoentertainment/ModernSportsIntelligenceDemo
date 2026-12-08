@@ -4,7 +4,7 @@ const SLUG = 'riley-greene-2019-silver-499-psa-9';
 
 async function openLoggedOut(page: import('@playwright/test').Page, hashPath: string) {
   await page.context().clearCookies();
-  await page.goto('/#/login');
+  await page.goto('/login');
   await page.evaluate(() => {
     localStorage.clear();
     sessionStorage.clear();
@@ -14,7 +14,7 @@ async function openLoggedOut(page: import('@playwright/test').Page, hashPath: st
 
 test.describe('Public reach', () => {
   test('a demo-tape card is public and does not require login', async ({ page }) => {
-    await openLoggedOut(page, `/#/c/${SLUG}`);
+    await openLoggedOut(page, `/c/${SLUG}`);
     await expect(page).not.toHaveURL(/login/);
     await expect(page.getByRole('heading', { name: /riley greene/i })).toBeVisible();
     await expect(page.getByRole('status').first()).toContainText(/demo/i);
@@ -31,7 +31,7 @@ test.describe('Public reach', () => {
   });
 
   test('the weekly brief is public and the email stays a preview', async ({ page }) => {
-    await openLoggedOut(page, '/#/market-brief');
+    await openLoggedOut(page, '/market-brief');
     await expect(page).not.toHaveURL(/login/);
     await expect(page.getByRole('heading', { name: /weekly market brief/i })).toBeVisible();
     await expect(page.getByRole('heading', { name: /^indexes$/i })).toBeVisible();
@@ -46,7 +46,7 @@ test.describe('Public reach', () => {
   });
 
   test('an unknown slug stays public and does not invent a price', async ({ page }) => {
-    await openLoggedOut(page, '/#/c/not-a-real-card');
+    await openLoggedOut(page, '/c/not-a-real-card');
     await expect(page).not.toHaveURL(/login/);
     await expect(page.getByRole('heading', { name: /not on the demo tape/i })).toBeVisible();
   });

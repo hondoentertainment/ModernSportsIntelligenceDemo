@@ -177,10 +177,10 @@ const PriceTruthMark = memo(function PriceTruthMark({
           <p className="text-[11px] leading-relaxed text-slate-500">{priced.disclosure}</p>
           {!compact && (
             <p className="flex flex-wrap gap-3 text-[10px] font-black uppercase tracking-widest">
-              <a className="text-brand-lime" href={`#/cards/${encodeURIComponent(cardId)}`}>
+              <a className="text-brand-lime" href={`/cards/${encodeURIComponent(cardId)}`}>
                 Price detail
               </a>
-              <a className="text-brand-lime" href="#/how-we-price">
+              <a className="text-brand-lime" href="/how-we-price">
                 How we price
               </a>
             </p>

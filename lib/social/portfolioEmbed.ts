@@ -14,7 +14,7 @@ export function buildPublicPortfolioUrl(
   options?: { origin?: string; embed?: boolean }
 ): string {
   const origin = options?.origin ?? (typeof window !== 'undefined' ? window.location.origin : '');
-  const base = origin ? `${origin}/#/p/${encodeURIComponent(username)}` : generateShareLink(username);
+  const base = origin ? `${origin}/p/${encodeURIComponent(username)}` : generateShareLink(username);
   return options?.embed ? `${base}?embed=1` : base;
 }
 

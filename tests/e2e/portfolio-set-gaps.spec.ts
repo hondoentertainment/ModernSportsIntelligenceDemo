@@ -54,7 +54,7 @@ test.describe('Set completion from the book', () => {
     });
     await restoreLocalKeysOnNextLoad(page, seeded);
     await page.reload();
-    await page.goto('/#/collection');
+    await page.goto('/collection');
     const tracker = page.getByRole('region', { name: 'Set completion from your book' });
     await expect(tracker).toBeVisible({ timeout: 20_000 });
     await expect(tracker.getByText(/not a beckett registry/i)).toBeVisible();
@@ -68,7 +68,7 @@ test.describe('Set completion from the book', () => {
     await page.reload();
     await expect(page.getByRole('button', { name: 'Stop tracking 2024 Topps Series 1' })).toBeVisible({ timeout: 20_000 });
 
-    await page.goto('/#/set-completion');
+    await page.goto('/set-completion');
     const advisor = page.getByRole('region', { name: 'Set completion from your book' });
     await expect(advisor).toBeVisible({ timeout: 20_000 });
     await expect(advisor.getByText(/separate demo/i)).toBeVisible();

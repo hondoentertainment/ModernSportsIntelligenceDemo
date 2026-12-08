@@ -33,7 +33,7 @@ export default function MarketIndexes() {
         <p className="max-w-3xl text-sm leading-relaxed text-slate-300">{DEMO_COMPS_DISCLOSURE}</p>
         <p className="text-sm text-slate-400">
           Levels start at 100 on each card&apos;s first kept sale. The line is the equal-weight average of those paths.
-          Methodology is on <a className="text-brand-lime" href="#/how-we-price">How we price</a>.
+          Methodology is on <a className="text-brand-lime" href="/how-we-price">How we price</a>.
         </p>
       </header>
 

@@ -28,7 +28,7 @@ test.describe('Admin Audit Trail — /audit-trail/admin', () => {
         });
 
         test('member operator role is bounced to the user viewer', async ({ page }) => {
-            await page.goto('/#/audit-trail/admin');
+            await page.goto('/audit-trail/admin');
 
             // Redirect happens after the loading shell clears; assert on the
             // final target rather than the transient state so the test isn't
@@ -63,7 +63,7 @@ test.describe('Admin Audit Trail — /audit-trail/admin', () => {
             }
 
             await signInWithTestCredentials(page, credentials.email, credentials.password);
-            await page.goto('/#/audit-trail/admin');
+            await page.goto('/audit-trail/admin');
 
             // The persistent operator banner is the load-bearing signal that
             // we're actually on the admin viewer, not the redirect target.

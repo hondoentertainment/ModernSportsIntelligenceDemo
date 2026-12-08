@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { CardInventory, TargetWatchlist, League, ExitPlan, UserProfile } from '../types';
 import { Link } from 'react-router-dom';
+import { recordProductEvent } from '../lib/growth/productEvents';
 import { getEbayCardPrice } from '../lib/utils/gemini';
 import { logger } from '../lib/logger';
 import { LEAGUES } from '../constants';
@@ -221,6 +222,7 @@ const Collection: React.FC = () => {
   const handleAddCard = (card: CardInventory) => {
     const isFirstCard = inventory.length === 0;
     addCard(card);
+    recordProductEvent('first_card_added');
     setInitialAssetData(null); // Clear after adding
     if (isFirstCard) {
       showToast(
@@ -842,7 +844,7 @@ const Collection: React.FC = () => {
                   />
                 </Suspense>
                 <a
-                  href={`#/analyst?card=${encodeURIComponent(gridOutlook.id)}`}
+                  href={`/analyst?card=${encodeURIComponent(gridOutlook.id)}`}
                   className="mt-3 inline-flex min-h-11 items-center text-[10px] font-black uppercase tracking-widest text-brand-lime"
                 >
                   Ask the analyst about this card

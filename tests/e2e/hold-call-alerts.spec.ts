@@ -189,7 +189,7 @@ test.describe('Hold-call alerts', () => {
     await restoreLocalKeysOnNextLoad(page, seeded);
     await page.reload();
 
-    await page.goto('/#/favorites');
+    await page.goto('/favorites');
     const watch = page.getByRole('region', { name: 'Hold call alerts' });
     await expect(watch).toBeVisible({ timeout: 20_000 });
     await expect(watch.getByText(/not a tax determination/i).first()).toBeVisible();
@@ -206,7 +206,7 @@ test.describe('Hold-call alerts', () => {
     await expect(watch.getByText(/Loose Card/)).toHaveCount(0);
     await expect(watch.getByText(/No Mark Card/)).toHaveCount(0);
 
-    await page.goto('/#/alerts');
+    await page.goto('/alerts');
     const digest = page.getByRole('region', { name: 'Watchlist and show alert digest' });
     await expect(digest).toBeVisible({ timeout: 20_000 });
     const alerts = digest.getByRole('region', { name: 'Hold call alerts' });

@@ -10,6 +10,12 @@ export default function PublicReachLayout({ children }: { children: ReactNode })
           MSI
         </Link>
         <nav aria-label="Public" className="flex gap-4 text-xs font-semibold uppercase tracking-widest">
+          <Link to="/" className="text-slate-300 hover:text-white">
+            Home
+          </Link>
+          <Link to="/how-we-price" className="text-slate-300 hover:text-white">
+            Pricing
+          </Link>
           <Link to="/market-brief" className="text-slate-300 hover:text-white">
             Brief
           </Link>

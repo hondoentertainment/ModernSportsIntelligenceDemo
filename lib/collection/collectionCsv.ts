@@ -4,7 +4,27 @@
 import type { CardInventory, League, Sport } from '../../types';
 
 export const CSV_DISCLOSURE =
-  'CSV of this browser’s book, including realized P/L on sold rows. A demo file can use Market Movers-style column names. This does not connect to Market Movers, Card Ladder, or Sports Card Investor.';
+  'CSV of this browser’s book, including realized P/L on sold rows. A file can use Collectr or Market Movers-style column names. This does not connect to Collectr, Market Movers, Card Ladder, or Sports Card Investor.';
+
+export const DEMO_COLLECTR_CSV = [
+  'Portfolio Name,Category,Set Name,Product Name,Card Number,Card Name,Variance,Grade,Purchase Price,Purchase Date,Quantity',
+  'Main,Baseball,2018 Topps Update,Topps,150,Shohei Ohtani,Base,PSA 10,900,2024-03-01,1',
+  'Main,Baseball,2018 Topps Update,Topps,150,Shohei Ohtani,Base,PSA 10,900,2024-03-01,1',
+].join('\n');
+
+export type CsvImportSource = 'msi' | 'market-movers' | 'collectr';
+
+export const CSV_SOURCE_LABEL: Record<CsvImportSource, string> = {
+  msi: 'MSI collection export',
+  'market-movers': 'Market Movers-style export',
+  collectr: 'Collectr export',
+};
+
+export const CSV_MAP_FIELDS = ['player', 'year', 'set', 'cardNumber', 'purchasePrice', 'purchaseDate'] as const;
+
+export type CsvMapField = (typeof CSV_MAP_FIELDS)[number];
+
+export type CsvColumnMapping = Record<CsvMapField, string | null>;
 
 export const DEMO_MOVERS_CSV = [
   'Player,Year,Brand,Set,Card #,Parallel,Grade,Purchase Price,Purchase Date,Market Value,Sale Price,Sale Date,Realized P/L',
@@ -34,32 +54,42 @@ const HEADER_ALIAS: Record<string, string> = {
   id: 'id',
   player: 'player',
   'player name': 'player',
+  'card name': 'player',
   year: 'year',
   'card year': 'year',
   manufacturer: 'manufacturer',
   brand: 'manufacturer',
+  'product name': 'manufacturer',
   cardnumber: 'cardNumber',
   'card number': 'cardNumber',
   'card #': 'cardNumber',
   number: 'cardNumber',
   set: 'set',
   'card set': 'set',
+  'set name': 'set',
   parallel: 'parallel',
   variation: 'parallel',
+  variance: 'parallel',
+  variant: 'parallel',
   sport: 'sport',
+  category: 'sport',
   league: 'league',
   grade: 'grade',
+  grader: 'grader',
   purchaseprice: 'purchasePrice',
   'purchase price': 'purchasePrice',
   cost: 'purchasePrice',
   'cost basis': 'purchasePrice',
+  'price paid': 'purchasePrice',
   purchasedate: 'purchaseDate',
   'purchase date': 'purchaseDate',
   acquired: 'purchaseDate',
   'date acquired': 'purchaseDate',
+  'date added': 'purchaseDate',
   currentvalue: 'currentValue',
   'current value': 'currentValue',
   'market value': 'currentValue',
+  'market price': 'currentValue',
   value: 'currentValue',
   status: 'status',
   saleprice: 'salePrice',
@@ -186,18 +216,82 @@ function signedMoney(value: string): number | null {
   return Math.round(n * 100) / 100;
 }
 
-function headerIndex(header: string[]): Record<string, number> | null {
-  const names = header.map(cell => cell.trim());
-  if (COLUMNS.every(column => names.includes(column))) {
+function aliasKey(name: string): string | undefined {
+  return HEADER_ALIAS[name.toLowerCase().replace(/\s+/g, ' ')];
+}
+
+export function detectCsvSource(headers: string[]): CsvImportSource {
+  const names = headers.map((name) => name.trim().toLowerCase());
+  if (names.includes('card name') || names.includes('portfolio name') || names.includes('set name') || names.includes('variance')) {
+    return 'collectr';
+  }
+  if (names.includes('id') && names.includes('manufacturer') && names.includes('player')) return 'msi';
+  return 'market-movers';
+}
+
+export function suggestColumnMapping(headers: string[]): CsvColumnMapping {
+  const mapping = Object.fromEntries(CSV_MAP_FIELDS.map((field) => [field, null])) as CsvColumnMapping;
+  headers.forEach((name) => {
+    const key = aliasKey(name);
+    if (key && (CSV_MAP_FIELDS as readonly string[]).includes(key) && mapping[key as CsvMapField] == null) {
+      mapping[key as CsvMapField] = name.trim();
+    }
+  });
+  return mapping;
+}
+
+function headerIndex(header: string[], mapping?: CsvColumnMapping): Record<string, number> | null {
+  const names = header.map((cell) => cell.trim());
+  if (!mapping && COLUMNS.every((column) => names.includes(column))) {
     return Object.fromEntries(names.map((name, i) => [name, i]));
   }
   const index: Record<string, number> = {};
   names.forEach((name, i) => {
-    const key = HEADER_ALIAS[name.toLowerCase().replace(/\s+/g, ' ')];
+    const key = aliasKey(name);
     if (key && index[key] == null) index[key] = i;
   });
-  if (index.player == null || index.year == null || index.purchasePrice == null) return null;
+  if (mapping) {
+    for (const field of CSV_MAP_FIELDS) {
+      const headerName = mapping[field];
+      if (!headerName) {
+        delete index[field];
+        continue;
+      }
+      const at = names.findIndex((name) => name === headerName);
+      if (at >= 0) index[field] = at;
+      else delete index[field];
+    }
+  }
+  if (index.player == null || index.purchasePrice == null) return null;
+  if (index.year == null && index.set == null) return null;
   return index;
+}
+
+function normToken(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function inferredYear(explicit: string, setName: string, player: string): number | null {
+  const direct = Number(explicit.trim());
+  if (Number.isInteger(direct) && direct >= 1900 && direct <= 2100) return direct;
+  const match = `${setName} ${player}`.match(/\b(?:19|20)\d{2}\b/);
+  if (!match) return null;
+  const year = Number(match[0]);
+  return year >= 1900 && year <= 2100 ? year : null;
+}
+
+export function matchConfidence(
+  candidate: { player: string; year: number | null; cardNumber: string; set: string },
+  card: { player: string; year: number; cardNumber: string; set: string },
+): number {
+  if (!candidate.player || normToken(candidate.player) !== normToken(card.player)) return 0;
+  const yearOk = candidate.year != null && candidate.year === card.year;
+  const numberOk = Boolean(candidate.cardNumber) && normToken(candidate.cardNumber) === normToken(card.cardNumber);
+  if (!yearOk || !numberOk) return 0;
+  const left = normToken(candidate.set);
+  const right = normToken(card.set);
+  const setOk = Boolean(left && right) && (left === right || left.includes(right) || right.includes(left));
+  return setOk ? 96 : 80;
 }
 
 function uniqueId(used: Set<string>, player: string, year: number): string {
@@ -212,7 +306,151 @@ function uniqueId(used: Set<string>, player: string, year: number): string {
   return id;
 }
 
-export function applyCollectionCsv(existing: CardInventory[], text: string): CsvApplyResult {
+export interface CsvPreviewRow {
+  line: number;
+  player: string;
+  year: number | null;
+  set: string;
+  cardNumber: string;
+  confidence: number;
+  duplicate: boolean;
+  action: 'add' | 'update' | 'skip';
+  note: string;
+}
+
+export interface CsvImportPreview {
+  source: CsvImportSource;
+  headers: string[];
+  mapping: CsvColumnMapping;
+  rows: CsvPreviewRow[];
+  ready: number;
+  duplicates: number;
+  skipped: number;
+  error: string | null;
+}
+
+function parseConfidence(player: string, year: number | null, setName: string, cardNumber: string): number {
+  return (player ? 40 : 0) + (year ? 25 : 0) + (setName ? 20 : 0) + (cardNumber ? 15 : 0);
+}
+
+export function previewCollectionCsv(
+  existing: CardInventory[],
+  text: string,
+  mapping?: CsvColumnMapping,
+): CsvImportPreview {
+  const emptyMapping = suggestColumnMapping([]);
+  const fail = (error: string): CsvImportPreview => ({
+    source: 'market-movers',
+    headers: [],
+    mapping: mapping ?? emptyMapping,
+    rows: [],
+    ready: 0,
+    duplicates: 0,
+    skipped: 0,
+    error,
+  });
+  if (text.length > 80_000) return fail('CSV is too large for this demo.');
+  const rows = parseCsv(text);
+  if (rows.length < 2) return fail('CSV needs a header and one row.');
+  const headers = rows[0].map((cell) => cell.trim());
+  const resolved = mapping ?? suggestColumnMapping(headers);
+  const index = headerIndex(headers, mapping ? resolved : undefined);
+  if (!index) return { ...fail('Missing collection columns.'), headers, mapping: resolved, source: detectCsvSource(headers) };
+  const seen = existing.map((card) => ({ ...card }));
+  const previewRows: CsvPreviewRow[] = [];
+  rows.slice(1).forEach((raw, offset) => {
+    const cell = (name: string) => {
+      const at = index[name];
+      if (at == null) return '';
+      return unescapeCell((raw[at] ?? '').trim());
+    };
+    const player = cell('player').slice(0, 80);
+    const setName = cell('set').slice(0, 80);
+    const parallel = cell('parallel').slice(0, 40);
+    const set = parallel && setName && !setName.toLowerCase().includes(parallel.toLowerCase())
+      ? `${setName} ${parallel}`.trim().slice(0, 80)
+      : setName;
+    const year = inferredYear(cell('year'), set, player);
+    const cardNumber = cell('cardNumber').slice(0, 20);
+    const purchasePrice = money(cell('purchasePrice'));
+    const purchaseDate = cell('purchaseDate');
+    const valid = Boolean(player) && year != null && purchasePrice != null && /^\d{4}-\d{2}-\d{2}$/.test(purchaseDate);
+    const identity = valid
+      ? seen
+          .map((card) => ({ card, confidence: matchConfidence({ player, year, cardNumber, set }, card) }))
+          .filter((row) => row.confidence >= 80)
+          .sort((a, b) => b.confidence - a.confidence)[0]
+      : undefined;
+    if (!valid) {
+      previewRows.push({
+        line: offset + 2,
+        player,
+        year,
+        set,
+        cardNumber,
+        confidence: parseConfidence(player, year, set, cardNumber),
+        duplicate: false,
+        action: 'skip',
+        note: 'Needs a player, year, purchase price, and YYYY-MM-DD date.',
+      });
+      return;
+    }
+    if (identity) {
+      previewRows.push({
+        line: offset + 2,
+        player,
+        year,
+        set,
+        cardNumber,
+        confidence: identity.confidence,
+        duplicate: true,
+        action: 'update',
+        note: 'Matches a card already in this book or earlier in the file.',
+      });
+      return;
+    }
+    const confidence = parseConfidence(player, year, set, cardNumber);
+    previewRows.push({
+      line: offset + 2,
+      player,
+      year,
+      set,
+      cardNumber,
+      confidence,
+      duplicate: false,
+      action: 'add',
+      note: 'New row.',
+    });
+    seen.push({
+      id: `preview-${offset}`,
+      player,
+      year,
+      manufacturer: 'Unknown',
+      cardNumber,
+      set,
+      sport: 'Baseball',
+      league: 'MLB',
+      isAutographed: false,
+      condition: 'Near Mint',
+      isGraded: false,
+      purchasePrice,
+      purchaseDate,
+      status: 'active',
+    });
+  });
+  return {
+    source: detectCsvSource(headers),
+    headers,
+    mapping: resolved,
+    rows: previewRows,
+    ready: previewRows.filter((row) => row.action !== 'skip').length,
+    duplicates: previewRows.filter((row) => row.duplicate).length,
+    skipped: previewRows.filter((row) => row.action === 'skip').length,
+    error: null,
+  };
+}
+
+export function applyCollectionCsv(existing: CardInventory[], text: string, mapping?: CsvColumnMapping): CsvApplyResult {
   const fail = (error: string): CsvApplyResult => ({
     inventory: existing,
     applied: 0,
@@ -225,7 +463,7 @@ export function applyCollectionCsv(existing: CardInventory[], text: string): Csv
   const rows = parseCsv(text);
   if (rows.length < 2) return fail('CSV needs a header and one row.');
   const header = rows[0].map((cell) => cell.trim());
-  const index = headerIndex(header);
+  const index = headerIndex(header, mapping);
   if (!index) return fail('Missing collection columns.');
   const byId = new Map(existing.map((card) => [card.id, { ...card }]));
   const used = new Set(byId.keys());
@@ -239,7 +477,9 @@ export function applyCollectionCsv(existing: CardInventory[], text: string): Csv
       return unescapeCell((raw[at] ?? '').trim());
     };
     const player = cell('player').slice(0, 80);
-    const year = Number(cell('year'));
+    const parallelEarly = cell('parallel').slice(0, 40);
+    const setEarly = cell('set').slice(0, 80);
+    const year = inferredYear(cell('year'), `${setEarly} ${parallelEarly}`, player);
     const purchasePrice = money(cell('purchasePrice'));
     const purchaseDate = cell('purchaseDate');
     const sportRaw = cell('sport') as Sport;
@@ -248,7 +488,7 @@ export function applyCollectionCsv(existing: CardInventory[], text: string): Csv
     const league = LEAGUES.has(leagueRaw) ? leagueRaw : LEAGUE_FOR[sport];
     const statusRaw = cell('status');
     const status = STATUSES.has(statusRaw) ? (statusRaw as CardInventory['status']) : 'active';
-    if (!player || !Number.isInteger(year) || year < 1900 || year > 2100 || purchasePrice == null || !/^\d{4}-\d{2}-\d{2}$/.test(purchaseDate)) {
+    if (!player || year == null || purchasePrice == null || !/^\d{4}-\d{2}-\d{2}$/.test(purchaseDate)) {
       skipped += 1;
       continue;
     }
@@ -276,12 +516,17 @@ export function applyCollectionCsv(existing: CardInventory[], text: string): Csv
       skipped += 1;
       continue;
     }
-    const parallel = cell('parallel').slice(0, 40);
-    const setName = cell('set').slice(0, 80);
+    const parallel = parallelEarly;
+    const setName = setEarly;
     const set = parallel && !setName.toLowerCase().includes(parallel.toLowerCase())
       ? `${setName} ${parallel}`.trim().slice(0, 80)
       : setName;
-    const importedGrade = splitImportedGrade(cell('grade'));
+    const gradeRaw = cell('grade');
+    const graderRaw = cell('grader');
+    const combinedGrade = graderRaw && gradeRaw && !gradeRaw.toLowerCase().includes(graderRaw.toLowerCase())
+      ? `${graderRaw} ${gradeRaw}`
+      : gradeRaw;
+    const importedGrade = splitImportedGrade(combinedGrade);
     const statusCell = cell('status');
     const resolvedStatus = statusCell
       ? status
@@ -317,8 +562,17 @@ export function applyCollectionCsv(existing: CardInventory[], text: string): Csv
     }
     const id = cell('id');
     const found = id ? byId.get(id) : undefined;
+    const identity = found
+      ? null
+      : [...byId.values()]
+          .map((card) => ({ card, confidence: matchConfidence({ player, year, cardNumber: patch.cardNumber || '', set }, card) }))
+          .filter((row) => row.confidence >= 80)
+          .sort((a, b) => b.confidence - a.confidence)[0];
     if (found) {
       byId.set(id, { ...found, ...patch });
+      updated += 1;
+    } else if (identity) {
+      byId.set(identity.card.id, { ...identity.card, ...patch, id: identity.card.id });
       updated += 1;
     } else {
       const nextId = id && !used.has(id) ? id : uniqueId(used, player, year);
