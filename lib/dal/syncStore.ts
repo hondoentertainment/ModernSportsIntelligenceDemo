@@ -152,6 +152,15 @@ class SyncedStore {
     this.notifyWrite();
   }
 
+  /**
+   * Keep this key on the device. Hydration will not replace it with an account copy,
+   * and it is dropped from the pending account flush.
+   */
+  retainLocal(key: string): void {
+    this.localOnly.add(key);
+    this.dirty.delete(key);
+  }
+
   /** Remove a device-only key without deleting it from the account adapter. */
   removeLocalOnly(key: string): void {
     this.localOnly.add(key);

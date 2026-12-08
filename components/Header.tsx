@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, Bell, ChevronDown, User, LogOut, Settings, Zap, Maximize2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -8,7 +8,7 @@ import { useDALSyncStatus } from '../lib/dal/useDALSyncStatus';
 import { isActiveDemoSession } from '../lib/demoSession';
 import { useAlerts } from '../lib/utils/useAlerts';
 import { useShortcutGlyph } from '../lib/utils/useShortcutGlyph';
-import SwarmFeed from './SwarmFeed';
+const SwarmFeed = lazy(() => import('./SwarmFeed'));
 
 interface HeaderProps {
   onToggleWallHUD?: () => void;
@@ -17,6 +17,7 @@ interface HeaderProps {
 const Header: React.FC<HeaderProps> = ({ onToggleWallHUD }) => {
   const [showDropdown, setShowDropdown] = useState(false);
   const [isSwarmOpen, setIsSwarmOpen] = useState(false);
+  const [swarmMounted, setSwarmMounted] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const { user, signOut, isDemoMode } = useAuth();
   const { syncing, hydrated, lastError } = useDALSyncStatus();
@@ -47,6 +48,10 @@ const Header: React.FC<HeaderProps> = ({ onToggleWallHUD }) => {
           : 'text-brand-lime';
   const navigate = useNavigate();
   const userMenuButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (isSwarmOpen) setSwarmMounted(true);
+  }, [isSwarmOpen]);
 
   useEffect(() => {
     if (!showDropdown) return;
@@ -217,7 +222,11 @@ const Header: React.FC<HeaderProps> = ({ onToggleWallHUD }) => {
           )}
         </div>
       </div>
-      <SwarmFeed isOpen={isSwarmOpen} onClose={() => setIsSwarmOpen(false)} />
+      {swarmMounted ? (
+        <Suspense fallback={null}>
+          <SwarmFeed isOpen={isSwarmOpen} onClose={() => setIsSwarmOpen(false)} />
+        </Suspense>
+      ) : null}
     </header>
   );
 };

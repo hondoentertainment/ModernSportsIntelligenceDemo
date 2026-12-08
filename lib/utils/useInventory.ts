@@ -1,7 +1,6 @@
 import { logger } from '../logger';
 import { useState, useEffect, useCallback } from 'react';
 import { CardInventory, TargetWatchlist } from '../../types.ts';
-import { MOCK_CARDS } from '../../constants.tsx';
 import { store } from '../dal/syncStore';
 
 const STORAGE_KEY = 'cardx_inventory';
@@ -92,7 +91,8 @@ export function useInventory() {
     }, []);
 
     // Force initialize with MOCK_CARDS if empty
-    const initializeFullInventory = useCallback(() => {
+    const initializeFullInventory = useCallback(async () => {
+        const { MOCK_CARDS } = await import('../../constants.tsx');
         if (inventory.length === 0 || inventory.length < MOCK_CARDS.length) {
             setInventory(MOCK_CARDS);
             store.set(STORAGE_KEY, MOCK_CARDS);
