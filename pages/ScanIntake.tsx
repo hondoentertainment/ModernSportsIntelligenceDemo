@@ -20,6 +20,7 @@ import {
 import {
   PHOTO_MATCH_DISCLOSURE,
   rankPhotoCandidates,
+  searchCatalog,
   type PhotoCandidate,
   type ScanCatalogCard,
 } from '../lib/intake/scanCatalog';
@@ -39,6 +40,7 @@ interface Selection {
   year: number;
   manufacturer: string;
   set: string;
+  parallel: string;
   cardNumber: string;
   sport: ScanCatalogCard['sport'];
   league: ScanCatalogCard['league'];
@@ -63,6 +65,7 @@ function selectionFromCard(
     year: card.year,
     manufacturer: card.manufacturer,
     set: card.set,
+    parallel: card.parallel,
     cardNumber: card.cardNumber,
     sport: card.sport,
     league: card.league,
@@ -82,6 +85,9 @@ const ScanIntake: React.FC = () => {
   const [cameraOn, setCameraOn] = useState(false);
   const [cameraNote, setCameraNote] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<PhotoCandidate[]>([]);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [catalogQuery, setCatalogQuery] = useState('');
+  const [matchNote, setMatchNote] = useState(PHOTO_MATCH_DISCLOSURE);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [company, setCompany] = useState<IntakeCompany>('PSA');
   const [identifier, setIdentifier] = useState('');
@@ -105,6 +111,14 @@ const ScanIntake: React.FC = () => {
     void queueStamp;
     return readIntakeQueue();
   }, [queueStamp]);
+  const searchHits = useMemo(() => searchCatalog(catalogQuery), [catalogQuery]);
+  const comparePair = useMemo(() => {
+    const pool = [...candidates, ...searchHits];
+    return compareIds
+      .map(id => pool.find(row => row.card.id === id))
+      .filter((row): row is PhotoCandidate => row != null)
+      .slice(0, 2);
+  }, [candidates, searchHits, compareIds]);
 
   const applySelection = (next: Selection) => {
     setSelection(next);
@@ -131,8 +145,21 @@ const ScanIntake: React.FC = () => {
       label = `${PHOTO_MATCH_DISCLOSURE} The frame was empty, so this uses a demo token.`;
     }
     setCandidates(ranked);
+    setMatchNote(label);
+    setCompareIds([]);
     setCameraOn(false);
-    if (ranked[0]) applySelection(selectionFromCard(ranked[0].card, label, true));
+  };
+
+  const toggleCompare = (id: string) => {
+    setCompareIds(prev => {
+      if (prev.includes(id)) return prev.filter(row => row !== id);
+      if (prev.length >= 2) return [prev[1] ?? prev[0], id].filter((row): row is string => Boolean(row));
+      return [...prev, id];
+    });
+  };
+
+  const confirmCandidate = (candidate: PhotoCandidate, note: string) => {
+    applySelection(selectionFromCard(candidate.card, note, true));
   };
 
   const onBarcode = (value: string) => {
@@ -317,22 +344,83 @@ const ScanIntake: React.FC = () => {
           {candidates.length > 0 && (
             <ul aria-label="Catalog candidates" className="space-y-2">
               {candidates.map(candidate => (
-                <li key={candidate.card.id}>
+                <li key={candidate.card.id} className="flex flex-col gap-2 rounded-xl border border-slate-800 px-3 py-2 sm:flex-row sm:items-center">
                   <button
                     type="button"
-                    onClick={() =>
-                      applySelection(
-                        selectionFromCard(candidate.card, PHOTO_MATCH_DISCLOSURE, true)
-                      )
-                    }
+                    onClick={() => confirmCandidate(candidate, matchNote)}
+                    className="flex min-h-[44px] flex-1 items-center justify-between text-left"
+                  >
+                    <span className="text-sm text-white">
+                      Confirm {candidate.card.player} · {candidate.card.year} {candidate.card.set}{' '}
+                      {candidate.card.parallel} #{candidate.card.cardNumber}
+                    </span>
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                      {candidate.matchConfidence}% {candidate.confidenceLabel}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={compareIds.includes(candidate.card.id)}
+                    onClick={() => toggleCompare(candidate.card.id)}
+                    className="inline-flex min-h-[44px] items-center text-xs font-bold text-slate-300"
+                  >
+                    Compare
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {comparePair.length === 2 && (
+            <div role="region" aria-label="Candidate compare" className="grid gap-3 sm:grid-cols-2">
+              {comparePair.map(candidate => (
+                <div key={candidate.card.id} className="space-y-1 rounded-xl border border-slate-700 p-3">
+                  <p className="text-sm font-bold text-white">{candidate.card.player}</p>
+                  <p className="text-xs text-slate-300">
+                    {candidate.card.year} · {candidate.card.set} · {candidate.card.parallel} · #
+                    {candidate.card.cardNumber}
+                  </p>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                    Match confidence {candidate.matchConfidence}%
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => confirmCandidate(candidate, matchNote)}
+                    className="inline-flex min-h-[44px] items-center text-xs font-bold text-brand-lime"
+                  >
+                    Confirm this candidate
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          <label className="block text-xs font-bold uppercase tracking-widest text-slate-400" htmlFor="catalog-search">
+            Manual catalog search
+          </label>
+          <input
+            id="catalog-search"
+            value={catalogQuery}
+            onChange={event => setCatalogQuery(event.target.value)}
+            placeholder="Player, year, set, parallel, or number"
+            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white"
+          />
+          {catalogQuery.trim().length >= 2 && searchHits.length === 0 && (
+            <p className="text-sm text-slate-400">No demo catalog card matches that search.</p>
+          )}
+          {searchHits.length > 0 && (
+            <ul aria-label="Manual search results" className="space-y-2">
+              {searchHits.map(candidate => (
+                <li key={`search-${candidate.card.id}`}>
+                  <button
+                    type="button"
+                    onClick={() => confirmCandidate(candidate, 'Manual catalog search. Demo data only.')}
                     className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-slate-800 px-3 py-2 text-left"
                   >
                     <span className="text-sm text-white">
-                      {candidate.card.player} · {candidate.card.year} {candidate.card.set} #
-                      {candidate.card.cardNumber}
+                      {candidate.card.player} · {candidate.card.year} {candidate.card.set}{' '}
+                      {candidate.card.parallel} #{candidate.card.cardNumber}
                     </span>
                     <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                      {candidate.confidenceLabel}
+                      {candidate.matchConfidence}% search
                     </span>
                   </button>
                 </li>
@@ -451,7 +539,8 @@ const ScanIntake: React.FC = () => {
         >
           <h2 className="text-lg font-bold text-white">{selection.player}</h2>
           <p className="text-sm text-slate-300">
-            {selection.year} {selection.manufacturer} {selection.set} #{selection.cardNumber}
+            {selection.year} {selection.manufacturer} {selection.set} {selection.parallel} #
+            {selection.cardNumber}
             {selection.certNumber ? ` · cert ${selection.certNumber}` : ''}
           </p>
           <p className="text-xs leading-relaxed text-amber-200">{selection.honestyLabel}</p>

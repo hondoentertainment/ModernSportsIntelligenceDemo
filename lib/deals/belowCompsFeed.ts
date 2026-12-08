@@ -1,16 +1,26 @@
 /**
- * Listings priced under seeded comps. The mark comes from the existing
- * preferred-valuation helper. Live eBay Browse results are merged only when
- * the caller says the existing flag is already on. This module does not flip it.
+ * Listings priced under Price Truth. The mark is `getCardValue` on the seeded
+ * tape, with the seed median as last-known when that print is not on the tape.
+ * Live eBay Browse results are merged only when the caller says the existing
+ * flag is already on. This module does not flip it.
  */
 import type { MarketComp, Sport, TargetWatchlist } from '../../types';
 import { store } from '../dal/syncStore';
-import { preferredValuationForCard } from '../pricing/compConsensus';
+import { getCardValue } from '../pricing/getCardValue';
+import type { Grader } from '../pricing/soldTape/schema';
 import type { ResolvedLocalCardShow } from '../shows/localCardShowCatalog';
 import type { ShopLine, ShowShoppingList } from '../shows/showShoppingList';
 
 export const BELOW_COMPS_DISCLOSURE =
-  'Demo listings compared with seeded comps. Not a live marketplace and not Market Movers or Sports Card Investor parity. Live asks stay behind the existing eBay Browse flag, which this screen does not turn on.';
+  'Demo listings compared with Price Truth on the seeded tape. Confidence is shown, and a low score is flagged. Not a live marketplace and not Market Movers, Card Ladder, or Sports Card Investor parity. Live asks stay behind the existing eBay Browse flag, which this screen does not turn on.';
+
+/** Fallback Price Truth scores are 1 or 2. Those deals stay visible and flagged. */
+export const LOW_CONFIDENCE_AT = 2;
+
+/** A Great Deal is this far under the Price Truth mark. The desk can raise it. */
+export const GREAT_DEAL_PCT = 20;
+
+const KNOWN_GRADERS = new Set<Grader>(['PSA', 'BGS', 'SGC', 'CSG', 'CGC', 'HGA', 'RAW']);
 
 export const DEAL_PIN_KEY = 'msi_deal_shopping_pins_v1';
 
@@ -47,6 +57,8 @@ export interface BelowCompDeal {
   source: 'demo' | 'ebay-browse';
   salesData: MarketComp[];
   valuationLabel: string;
+  confidence: 1 | 2 | 3 | 4 | 5;
+  lowConfidence: boolean;
 }
 
 export interface DealFilters {
@@ -54,6 +66,11 @@ export interface DealFilters {
   grade?: string;
   sport?: Sport | 'all';
   maxPrice?: number | null;
+  minPrice?: number | null;
+  /** `low` keeps flagged deals. `supported` hides them. */
+  confidence?: 'all' | 'low' | 'supported';
+  greatDealOnly?: boolean;
+  greatDealPct?: number;
 }
 
 export interface BrowseSummary {
@@ -170,6 +187,31 @@ function roundPct(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
+function medianPrice(prices: readonly number[]): number | null {
+  const usable = prices.filter(price => Number.isFinite(price) && price > 0);
+  if (usable.length === 0) return null;
+  const sorted = [...usable].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+}
+
+function graderOf(grade: string): Grader | null {
+  const head = grade.trim().split(/\s+/)[0]?.toUpperCase() ?? '';
+  if (KNOWN_GRADERS.has(head as Grader)) return head as Grader;
+  if (/raw/i.test(grade)) return 'RAW';
+  return null;
+}
+
+function gradeOf(grade: string): string | null {
+  if (/raw/i.test(grade)) return null;
+  const match = grade.match(/(\d+(?:\.\d+)?)/);
+  return match?.[1] ?? null;
+}
+
+export function isGreatDeal(deal: BelowCompDeal, threshold = GREAT_DEAL_PCT): boolean {
+  return deal.pctBelow + 1e-9 >= threshold;
+}
+
 function salesFor(seed: Pick<DealSeed, 'detail' | 'compPrices'>, nowMs: number): MarketComp[] {
   const soldAt = new Date(nowMs - 10 * 24 * 60 * 60 * 1000).toISOString();
   return seed.compPrices.map((price, index) => ({
@@ -186,17 +228,16 @@ export function scoreDealSeed(
   source: BelowCompDeal['source'] = 'demo'
 ): BelowCompDeal | null {
   const salesData = salesFor(seed, nowMs);
-  const valuation = preferredValuationForCard(
-    {
-      currentValue: undefined,
-      salesData,
-      valuationSource: 'historical-comps',
-      valuationTimestamp: new Date(nowMs).toISOString(),
-    },
-    nowMs
-  );
-  if (valuation.value <= 0 || seed.askUsd >= valuation.value) return null;
-  const pctBelow = roundPct(((valuation.value - seed.askUsd) / valuation.value) * 100);
+  const lastKnown = medianPrice(seed.compPrices);
+  const priced = getCardValue(seed.id, {
+    player: seed.player,
+    grader: graderOf(seed.grade),
+    grade: gradeOf(seed.grade),
+    ...(lastKnown != null ? { lastKnown } : {}),
+    nowMs,
+  });
+  if (priced.value == null || priced.value <= 0 || seed.askUsd >= priced.value) return null;
+  const pctBelow = roundPct(((priced.value - seed.askUsd) / priced.value) * 100);
   if (pctBelow <= 0) return null;
   return {
     id: seed.id,
@@ -205,11 +246,13 @@ export function scoreDealSeed(
     sport: seed.sport,
     grade: seed.grade,
     askUsd: seed.askUsd,
-    compUsd: valuation.value,
+    compUsd: priced.value,
     pctBelow,
     source,
     salesData,
-    valuationLabel: valuation.label,
+    valuationLabel: `Price Truth · confidence ${priced.confidence} of 5`,
+    confidence: priced.confidence,
+    lowConfidence: priced.confidence <= LOW_CONFIDENCE_AT,
   };
 }
 
@@ -226,6 +269,8 @@ export function filterDeals(
   const player = filters.player?.trim().toLowerCase() ?? '';
   const grade = filters.grade?.trim().toLowerCase() ?? '';
   const max = filters.maxPrice;
+  const min = filters.minPrice;
+  const greatAt = filters.greatDealPct ?? GREAT_DEAL_PCT;
   return deals.filter(deal => {
     if (
       player &&
@@ -237,6 +282,10 @@ export function filterDeals(
     if (grade && grade !== 'all' && !deal.grade.toLowerCase().includes(grade)) return false;
     if (filters.sport && filters.sport !== 'all' && deal.sport !== filters.sport) return false;
     if (typeof max === 'number' && Number.isFinite(max) && deal.askUsd > max) return false;
+    if (typeof min === 'number' && Number.isFinite(min) && deal.askUsd < min) return false;
+    if (filters.confidence === 'low' && !deal.lowConfidence) return false;
+    if (filters.confidence === 'supported' && deal.lowConfidence) return false;
+    if (filters.greatDealOnly && !isGreatDeal(deal, greatAt)) return false;
     return true;
   });
 }

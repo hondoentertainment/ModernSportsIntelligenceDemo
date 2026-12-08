@@ -1,9 +1,20 @@
-import React, { useMemo } from 'react';
+import React, { Suspense, lazy, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { readReachHistory } from '../lib/alerts/reachAlerts';
 import { demoDeals } from '../lib/deals/belowCompsFeed';
-import { buildWeeklyIntelligence } from '../lib/reports/weeklyIntelligence';
+import { buildWeeklyIntelligence, exportWeeklyCsv } from '../lib/reports/weeklyIntelligence';
 import { useSupabaseInventory } from '../lib/utils/useSupabaseInventory';
+
+const DemoHotList = lazy(() => import('../components/reports/DemoHotList'));
+
+const PRINT_CSS = `
+@media print {
+  body * { visibility: hidden; }
+  #weekly-print, #weekly-print * { visibility: visible; }
+  #weekly-print { position: absolute; left: 0; top: 0; width: 100%; background: #fff; }
+  #weekly-print .no-print { display: none !important; }
+}
+`;
 
 const WeeklyIntelligence: React.FC = () => {
   const { inventory } = useSupabaseInventory();
@@ -17,9 +28,22 @@ const WeeklyIntelligence: React.FC = () => {
     [inventory]
   );
 
+  const downloadCsv = () => {
+    const blob = new Blob([exportWeeklyCsv(report)], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'msi-weekly-intelligence.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-1 pb-24">
+      <div id="weekly-print" className="space-y-6">
+      <style>{PRINT_CSS}</style>
       <header className="space-y-2">
+        <p className="text-[10px] font-black uppercase tracking-widest text-rose-300">Demo tape</p>
         <h1 className="font-bebas text-5xl leading-none tracking-tight text-white sm:text-6xl">
           Weekly <span className="text-brand-lime">intelligence</span>
         </h1>
@@ -35,7 +59,8 @@ const WeeklyIntelligence: React.FC = () => {
         <p className="font-mono text-sm text-slate-300">
           Cost ${Math.round(report.costUsd).toLocaleString()} · mark $
           {Math.round(report.markUsd).toLocaleString()} · unrealized $
-          {Math.round(report.unrealizedUsd).toLocaleString()}
+          {Math.round(report.unrealizedUsd).toLocaleString()} · realized $
+          {Math.round(report.realizedUsd).toLocaleString()}
         </p>
         {report.movers.length === 0 ? (
           <p className="text-sm text-slate-400">No held card has both a cost and a mark.</p>
@@ -44,7 +69,25 @@ const WeeklyIntelligence: React.FC = () => {
             {report.movers.map(row => (
               <li key={row.id} className="text-sm text-slate-200">
                 {row.player} {row.pct > 0 ? '+' : ''}
-                {row.pct.toFixed(1)}% · {row.detail}
+                {row.pct.toFixed(1)}% · confidence {row.confidence} of 5 · {row.detail}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section
+        aria-label="Realized P/L"
+        className="space-y-2 rounded-2xl border border-slate-800 bg-brand-slate p-4"
+      >
+        <h2 className="text-xs font-black uppercase tracking-widest text-brand-lime">Realized P/L</h2>
+        {report.realized.length === 0 ? (
+          <p className="text-sm text-slate-400">No sold card has a realized result.</p>
+        ) : (
+          <ul className="space-y-2">
+            {report.realized.map(row => (
+              <li key={row.id} className="text-sm text-slate-200">
+                {row.player} · realized ${Math.round(row.realizedUsd).toLocaleString()} · {row.detail}
               </li>
             ))}
           </ul>
@@ -60,7 +103,8 @@ const WeeklyIntelligence: React.FC = () => {
           {report.deals.map(deal => (
             <li key={deal.id} className="text-sm text-slate-200">
               {deal.player} · {deal.pctBelow.toFixed(1)}% under comps · ask $
-              {Math.round(deal.askUsd).toLocaleString()}
+              {Math.round(deal.askUsd).toLocaleString()} · confidence {deal.confidence} of 5
+              {deal.lowConfidence ? ' · low confidence' : ''}
             </li>
           ))}
         </ul>
@@ -88,7 +132,26 @@ const WeeklyIntelligence: React.FC = () => {
         )}
       </section>
 
-      <div className="flex flex-col gap-2 sm:flex-row">
+      <Suspense fallback={<p className="text-sm text-slate-400">Loading the demo hot list…</p>}>
+        <DemoHotList />
+      </Suspense>
+      </div>
+
+      <div className="no-print flex flex-col gap-2 sm:flex-row">
+        <button
+          type="button"
+          onClick={() => window.print()}
+          className="inline-flex min-h-[44px] items-center text-sm font-bold text-brand-lime"
+        >
+          Print weekly report
+        </button>
+        <button
+          type="button"
+          onClick={downloadCsv}
+          className="inline-flex min-h-[44px] items-center text-sm font-bold text-brand-lime"
+        >
+          Export weekly CSV
+        </button>
         <Link
           to="/alerts"
           className="inline-flex min-h-[44px] items-center text-sm font-bold text-brand-lime"

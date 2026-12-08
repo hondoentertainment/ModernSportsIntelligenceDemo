@@ -14,6 +14,7 @@ export interface ScanCatalogCard {
   year: number;
   manufacturer: string;
   set: string;
+  parallel: string;
   cardNumber: string;
   sport: Sport;
   league: League;
@@ -26,6 +27,8 @@ export interface PhotoCandidate {
   card: ScanCatalogCard;
   score: number;
   confidenceLabel: string;
+  /** 1–99 demo match strength. Not a vision-model probability. */
+  matchConfidence: number;
 }
 
 export const SCAN_CATALOG: readonly ScanCatalogCard[] = [
@@ -36,6 +39,7 @@ export const SCAN_CATALOG: readonly ScanCatalogCard[] = [
     manufacturer: 'Topps',
     set: 'Update',
     cardNumber: '150',
+    parallel: 'Base',
     sport: 'Baseball',
     league: 'MLB',
     grade: '10',
@@ -49,6 +53,7 @@ export const SCAN_CATALOG: readonly ScanCatalogCard[] = [
     manufacturer: 'Topps',
     set: 'Update',
     cardNumber: 'US175',
+    parallel: 'Base',
     sport: 'Baseball',
     league: 'MLB',
     grade: '9',
@@ -62,6 +67,7 @@ export const SCAN_CATALOG: readonly ScanCatalogCard[] = [
     manufacturer: 'Topps',
     set: 'Chrome',
     cardNumber: '99',
+    parallel: 'Refractor',
     sport: 'Baseball',
     league: 'MLB',
     grade: '10',
@@ -75,6 +81,7 @@ export const SCAN_CATALOG: readonly ScanCatalogCard[] = [
     manufacturer: 'Panini',
     set: 'Prizm',
     cardNumber: '281',
+    parallel: 'Silver',
     sport: 'Basketball',
     league: 'NBA',
     grade: '9.5',
@@ -88,6 +95,7 @@ export const SCAN_CATALOG: readonly ScanCatalogCard[] = [
     manufacturer: 'Panini',
     set: 'Prizm',
     cardNumber: '136',
+    parallel: 'Base',
     sport: 'Basketball',
     league: 'NBA',
     grade: '10',
@@ -101,6 +109,7 @@ export const SCAN_CATALOG: readonly ScanCatalogCard[] = [
     manufacturer: 'Panini',
     set: 'Prizm',
     cardNumber: '269',
+    parallel: 'Silver',
     sport: 'Football',
     league: 'NFL',
     grade: '10',
@@ -114,6 +123,7 @@ export const SCAN_CATALOG: readonly ScanCatalogCard[] = [
     manufacturer: 'Panini',
     set: 'Optic',
     cardNumber: '201',
+    parallel: 'Base',
     sport: 'Football',
     league: 'NFL',
     grade: 'Raw',
@@ -127,6 +137,7 @@ export const SCAN_CATALOG: readonly ScanCatalogCard[] = [
     manufacturer: 'Topps',
     set: 'Chrome',
     cardNumber: '15',
+    parallel: 'Refractor',
     sport: 'Baseball',
     league: 'MLB',
     grade: '10',
@@ -150,11 +161,41 @@ export function rankPhotoCandidates(imageToken: string, limit = 4): PhotoCandida
   if (token.length < 16) return [];
   const sample =
     token.length > 4000 ? `${token.slice(0, 2000)}|${token.slice(-2000)}|${token.length}` : token;
-  return SCAN_CATALOG.map(card => ({
+  const ranked = SCAN_CATALOG.map(card => ({
     card,
     score: hashToken(`${sample}|${card.id}`) % 1000,
     confidenceLabel: 'Demo catalog match',
-  }))
-    .sort((a, b) => b.score - a.score || a.card.player.localeCompare(b.card.player))
-    .slice(0, Math.max(1, Math.min(limit, SCAN_CATALOG.length)));
+    matchConfidence: 0,
+  })).sort((a, b) => b.score - a.score || a.card.player.localeCompare(b.card.player));
+  const top = ranked[0]?.score ?? 0;
+  return ranked.slice(0, Math.max(1, Math.min(limit, SCAN_CATALOG.length))).map((row, index) => {
+    const relative = top > 0 ? row.score / top : 0;
+    const matchConfidence = Math.max(1, Math.min(99, Math.round(relative * 100 - index * 4)));
+    return { ...row, matchConfidence };
+  });
+}
+
+/** Manual catalog search when the frame match is the wrong parallel. */
+export function searchCatalog(query: string, limit = 6): PhotoCandidate[] {
+  const trimmed = query.trim();
+  const tokens = trimmed.toLowerCase().split(/\s+/).filter(Boolean);
+  if (trimmed.length < 2) return [];
+  const ranked: PhotoCandidate[] = [];
+  for (const card of SCAN_CATALOG) {
+    const hay =
+      `${card.player} ${card.year} ${card.manufacturer} ${card.set} ${card.parallel} ${card.cardNumber}`.toLowerCase();
+    const hits = tokens.filter(token => hay.includes(token)).length;
+    if (hits === 0) continue;
+    const matchConfidence = Math.max(1, Math.min(99, Math.round((hits / tokens.length) * 100)));
+    ranked.push({
+      card,
+      score: matchConfidence,
+      confidenceLabel: 'Manual catalog search',
+      matchConfidence,
+    });
+  }
+  ranked.sort(
+    (a, b) => b.matchConfidence - a.matchConfidence || a.card.player.localeCompare(b.card.player)
+  );
+  return ranked.slice(0, Math.max(1, Math.min(limit, ranked.length || 1)));
 }
