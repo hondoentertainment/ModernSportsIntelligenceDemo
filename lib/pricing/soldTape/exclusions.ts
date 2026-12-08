@@ -55,7 +55,8 @@ export function readExclusions(): StoredExclusion[] {
 }
 
 function writeExclusions(rows: readonly StoredExclusion[]): void {
-  store.set(EXCLUSION_STORAGE_KEY, rows);
+  // Device-only. A synced write would queue a copy onto the signed-in account.
+  store.setLocalOnly(EXCLUSION_STORAGE_KEY, rows);
 }
 
 export function excludeSale(entry: StoredExclusion): void {
@@ -69,7 +70,7 @@ export function restoreSale(key: string): void {
 }
 
 export function clearCompReviews(): void {
-  store.remove(EXCLUSION_STORAGE_KEY);
+  store.removeLocalOnly(EXCLUSION_STORAGE_KEY);
 }
 
 function reasonsFor(cardId: string, query?: ExclusionQuery): Map<string, CompReviewReason> {

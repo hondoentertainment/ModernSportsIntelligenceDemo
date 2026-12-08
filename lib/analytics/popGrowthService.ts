@@ -125,35 +125,79 @@ function saveStoredData(data: StoredPopData[]): void {
 
 const seededTapeSnapshots = new Map<string, PopSnapshot[]>();
 
+const MS_PER_YEAR = 365.25 * 24 * 60 * 60 * 1000;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+function censusStamp(month: string): number {
+  return Date.parse(`${month}-15T00:00:00.000Z`);
+}
+
+function censusPoints(pop: TapePopCensus): { ts: number; totalPop: number; gemRate: number }[] {
+  return pop.trend
+    .map((point) => ({ ts: censusStamp(point.month), totalPop: point.totalPop, gemRate: point.gemRate }))
+    .filter((point) => Number.isFinite(point.ts))
+    .sort((a, b) => a.ts - b.ts);
+}
+
+function censusAt(points: { ts: number; totalPop: number; gemRate: number }[], ts: number): { totalPop: number; gemRate: number } {
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (!first || !last) return { totalPop: 0, gemRate: 0 };
+  if (ts <= first.ts) return first;
+  if (ts >= last.ts) return last;
+  let hi = 1;
+  while (hi < points.length - 1 && (points[hi]?.ts ?? ts) < ts) hi += 1;
+  const low = points[hi - 1] ?? first;
+  const high = points[hi] ?? last;
+  const span = high.ts - low.ts || 1;
+  const frac = (ts - low.ts) / span;
+  return {
+    totalPop: Math.round(low.totalPop * (1 - frac) + high.totalPop * frac),
+    gemRate: low.gemRate * (1 - frac) + high.gemRate * frac,
+  };
+}
+
+function snapshotFromCensus(weekIndex: number, ts: number, totalPop: number, gemRate: number): PopSnapshot {
+  const total = Math.max(0, totalPop);
+  const psa10 = Math.min(total, Math.round(total * (gemRate / 100)));
+  const rest = total - psa10;
+  const psa7 = Math.floor(rest * 0.42);
+  const psa8 = Math.floor(rest * 0.33);
+  const psa9 = rest - psa7 - psa8;
+  return {
+    weekIndex,
+    date: new Date(ts).toISOString().slice(0, 10),
+    grades: { 'PSA 7': psa7, 'PSA 8': psa8, 'PSA 9': psa9, 'PSA 10': psa10 },
+    totalPop: psa7 + psa8 + psa9 + psa10,
+  };
+}
+
+/** Weekly points between the first and last census months. The dates stay on that span. */
 function snapshotsFromTapePop(pop: TapePopCensus): PopSnapshot[] {
-  const months = pop.trend;
-  if (months.length === 0) return [];
-  const end = new Date(`${months[months.length - 1]?.month ?? '2026-11'}-15T00:00:00.000Z`);
+  const points = censusPoints(pop);
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (!first || !last) return [];
+  if (last.ts <= first.ts) return [snapshotFromCensus(0, first.ts, first.totalPop, first.gemRate)];
+  const weeks = Math.max(1, Math.round((last.ts - first.ts) / WEEK_MS));
   const snapshots: PopSnapshot[] = [];
-  for (let week = 0; week < WEEKS_IN_YEAR; week += 1) {
-    const t = WEEKS_IN_YEAR === 1 ? 0 : week / (WEEKS_IN_YEAR - 1);
-    const pos = t * Math.max(months.length - 1, 0);
-    const lo = Math.floor(pos);
-    const hi = Math.min(months.length - 1, lo + 1);
-    const frac = pos - lo;
-    const low = months[lo];
-    const high = months[hi] ?? low;
-    const total = Math.round((low?.totalPop ?? 0) * (1 - frac) + (high?.totalPop ?? 0) * frac);
-    const gem = (low?.gemRate ?? 0) * (1 - frac) + (high?.gemRate ?? 0) * frac;
-    const psa10 = Math.min(total, Math.round(total * (gem / 100)));
-    const rest = total - psa10;
-    const psa7 = Math.floor(rest * 0.42);
-    const psa8 = Math.floor(rest * 0.33);
-    const psa9 = rest - psa7 - psa8;
-    const weekDate = new Date(end.getTime() - (WEEKS_IN_YEAR - 1 - week) * 7 * 24 * 60 * 60 * 1000);
-    snapshots.push({
-      weekIndex: week,
-      date: weekDate.toISOString().slice(0, 10),
-      grades: { 'PSA 7': psa7, 'PSA 8': psa8, 'PSA 9': psa9, 'PSA 10': psa10 },
-      totalPop: psa7 + psa8 + psa9 + psa10,
-    });
+  for (let week = 0; week <= weeks; week += 1) {
+    const ts = first.ts + ((last.ts - first.ts) * week) / weeks;
+    const value = censusAt(points, ts);
+    snapshots.push(snapshotFromCensus(week, ts, value.totalPop, value.gemRate));
   }
   return snapshots;
+}
+
+/** Compound the observed change over the real elapsed span. A one-year series stays near the raw percent. */
+function annualizedPercent(firstPop: number, lastPop: number, firstDate: string, lastDate: string): number {
+  if (!(firstPop > 0)) return 0;
+  const start = Date.parse(firstDate);
+  const end = Date.parse(lastDate);
+  const years = Number.isFinite(start) && Number.isFinite(end) ? (end - start) / MS_PER_YEAR : 1;
+  const span = Math.max(years, 1 / 365.25);
+  const annualized = (Math.pow(lastPop / firstPop, 1 / span) - 1) * 100;
+  return Number.isFinite(annualized) ? annualized : 0;
 }
 
 export interface TapeScarcity {
@@ -277,10 +321,12 @@ export function getPopGrowthRate(card: CardInventory): PopGrowthData {
   let totalGrowth = 0;
   let gradeCount = 0;
 
+  const firstDate = snapshots[0]?.date ?? '';
+  const lastDate = snapshots[snapshots.length - 1]?.date ?? firstDate;
   for (const grade of GRADE_LEVELS) {
     const firstPop = snapshots[0]?.grades[grade] ?? 1;
     const lastPop = snapshots[snapshots.length - 1]?.grades[grade] ?? 1;
-    const annualizedRate = ((lastPop - firstPop) / firstPop) * 100;
+    const annualizedRate = annualizedPercent(firstPop, lastPop, firstDate, lastDate);
     growthRateByGrade[grade] = Math.round(annualizedRate * 10) / 10;
     totalGrowth += annualizedRate;
     gradeCount++;

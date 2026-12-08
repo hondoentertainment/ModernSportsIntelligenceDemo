@@ -52,7 +52,8 @@ export default function HowWePrice() {
         <p className="text-sm leading-relaxed text-slate-300">
           On a card, each kept sale and each dropped outlier shows its venue and sale type. A dropped outlier also
           shows why it was dropped: the price sits outside the Tukey fence. You can mark a sale wrong card, wrong
-          parallel, or wrong grade. That choice is stored on this device only. <span className="font-mono text-slate-100">getCardValue</span>{' '}
+          parallel, or wrong grade. That choice stays in this browser and is not saved to the account.{' '}
+          <span className="font-mono text-slate-100">getCardValue</span>{' '}
           leaves the sale out and recalculates the mark from what remains. The seeded tape, the indexes, and anyone
           else&apos;s price stay as they were. If fewer than {MIN_COMPS_TO_TRIM} sales remain, the fence does not run.
         </p>

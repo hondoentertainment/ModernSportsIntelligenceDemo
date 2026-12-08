@@ -22,10 +22,14 @@ import {
   weightedMedian,
 } from '../../lib/pricing/soldTape/math';
 import { DEMO_COMP_SOURCE, soldCompSchema, type SoldComp } from '../../lib/pricing/soldTape/schema';
+import { store } from '../../lib/dal/syncStore';
+import type { StorageAdapter } from '../../lib/dal/StorageAdapter';
+import { getPopGrowthRate, tapeScarcity } from '../../lib/analytics/popGrowthService';
 import { browseTape, filterTape } from '../../lib/pricing/soldTape/browse';
-import { clearCompReviews, excludeSale, saleKey } from '../../lib/pricing/soldTape/exclusions';
+import { EXCLUSION_STORAGE_KEY, clearCompReviews, excludeSale, saleKey } from '../../lib/pricing/soldTape/exclusions';
 import { gradingRoi } from '../../lib/pricing/soldTape/grades';
 import { byGrade, popDemo } from '../../lib/pricing/soldTape/universe';
+import type { CardInventory } from '../../types';
 import { getCardValue } from '../../lib/pricing/getCardValue';
 
 const NOW = Date.parse('2026-12-01T00:00:00.000Z');
@@ -278,5 +282,50 @@ describe('card detail truth', () => {
     expect(readSrc('../../components/pricing/SoldCompChart.tsx')).not.toMatch(/from 'recharts'/);
     expect(readSrc('../../components/PortfolioSeriesChart.tsx')).toMatch(/SoldCompSeriesChart/);
     expect(readSrc('../../lib/pricing/soldTape/exclusions.ts')).not.toMatch(/localStorage/);
+    expect(readSrc('../../lib/pricing/soldTape/exclusions.ts')).toMatch(/setLocalOnly/);
+    expect(readSrc('../../lib/pricing/soldTape/exclusions.ts')).not.toMatch(/store\.set\(/);
+  });
+
+  it('does not upload a comp review to the account adapter', async () => {
+    const written: string[] = [];
+    const adapter: StorageAdapter = {
+      async get() {
+        return null;
+      },
+      async set(key: string) {
+        written.push(key);
+      },
+      async remove() {},
+      async keys() {
+        return [];
+      },
+    };
+    store.setAdapter(adapter);
+    store.set(EXCLUSION_STORAGE_KEY, []);
+    excludeSale({
+      key: '11|2026-11-15T00:00:00.000Z|1|auction|Demo marketplace|PSA|9',
+      cardId: '11',
+      reason: 'wrong_card',
+    });
+    await store.forceFlush();
+    expect(written).not.toContain(EXCLUSION_STORAGE_KEY);
+  });
+
+  it('keeps demo pop on the census months and annualizes that span', () => {
+    const census = popDemo('11');
+    expect(census).not.toBeNull();
+    if (!census) return;
+    const card = { id: '11', player: 'Riley Greene' } as CardInventory;
+    tapeScarcity(card, census);
+    const growth = getPopGrowthRate(card);
+    const first = growth.snapshots[0];
+    const last = growth.snapshots[growth.snapshots.length - 1];
+    expect(first?.date.startsWith('2026-06')).toBe(true);
+    expect(last?.date.startsWith('2026-11')).toBe(true);
+    const days = (Date.parse(last?.date ?? '') - Date.parse(first?.date ?? '')) / 86_400_000;
+    expect(days).toBeGreaterThan(120);
+    expect(days).toBeLessThan(200);
+    const raw = first && last && first.totalPop > 0 ? ((last.totalPop - first.totalPop) / first.totalPop) * 100 : 0;
+    expect(growth.overallGrowthRate).toBeGreaterThan(raw);
   });
 });
