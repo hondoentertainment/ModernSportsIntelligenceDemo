@@ -36,6 +36,7 @@ import {
   Zap,
   MessageSquare,
   Tag,
+  ListChecks,
 } from 'lucide-react';
 
 export const NAV_ITEMS = [
@@ -106,6 +107,8 @@ export const NAV_ITEMS = [
   // Showcase & Labs
   // Interactive Demo Flow
   { id: 'demo-flow', label: 'Demo Flow', icon: <Play size={20} />, path: '/demo-flow' },
+  // Wave I — want list. Append-only nav row.
+  { id: 'want-list', label: 'Want List', icon: <ListChecks size={20} />, path: '/want-list' },
   // v6.1: Industry-Absent Innovation — Round 2 (Analytics & Intelligence)
   // v6.1: Industry-Absent Innovation — Round 2 (Trading & Marketplace)
   // v6.1: Industry-Absent Innovation — Round 2 (Portfolio & Financial)

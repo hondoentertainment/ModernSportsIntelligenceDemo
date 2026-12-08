@@ -39,6 +39,7 @@ export const PRIMARY_NAV_IDS = [
   'frontier-lab',
   'billing',
   'settings',
+  'want-list',
 ] as const;
 
 /** Dealer / floor loop: book → inventory → scan/price → terminal → account. */
@@ -126,6 +127,7 @@ export const SEARCHABLE_FEATURE_IDS = [
   'card-price-detail',
   'ask-the-analyst',
   'sell-side-desk',
+  'want-list',
 ] as const;
 
 export const COMMAND_ROUTES = [
@@ -290,5 +292,12 @@ export const COMMAND_ROUTES = [
     description: 'Demo list price, floor, venue fees, and copy-ready listing text',
     path: '/sell',
     keywords: ['sell', 'list', 'fees', 'listing'],
+  },
+  {
+    id: 'nav-want-list',
+    label: 'Go to Want List',
+    description: 'Demo want list with max price and grade, recorded in the alerts inbox',
+    path: '/want-list',
+    keywords: ['want', 'alert', 'max price', 'grade'],
   },
 ] as const;

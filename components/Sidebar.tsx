@@ -2,7 +2,7 @@
 import React, { useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Zap } from 'lucide-react';
-import { NAV_ITEMS } from '../constants.tsx';
+import { NAV_ITEMS } from '../constants/navItems';
 import { PRIMARY_NAV_IDS } from '../lib/utils/productSurface';
 import { useAlerts } from '../lib/utils/useAlerts.ts';
 import { useSupabaseInventory } from '../lib/utils/useSupabaseInventory';

@@ -15,7 +15,6 @@ import {
   bulkUpsertCards,
   bulkUpsertTargets,
 } from '../supabaseData';
-import { MOCK_CARDS } from '../../constants';
 import { migrateToSupabase, needsMigration } from './migration';
 import { logAuditEvent } from './auditLog';
 import { logger } from '../logger';
@@ -397,6 +396,7 @@ export function useSupabaseInventory() {
 
     const initializeFullInventory = useCallback(async () => {
         if (!isAuthenticated) seedDemoCollectorTape();
+        const { MOCK_CARDS } = await import('../../constants');
         if (inventory.length > 0 && inventory.length >= MOCK_CARDS.length) return;
 
         const previousInventory = inventory;

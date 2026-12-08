@@ -2,6 +2,7 @@ import { FEATURED_FEATURE_IDS, SEARCHABLE_FEATURE_IDS } from './productSurface';
 import type { Feature, FeatureStatus, FeatureTier } from './featureTypes';
 import { FEATURE_CATALOG_ROUTE_SUPPLEMENT } from './featureCatalogRouteSupplement';
 import { DECISION_SUPPORT_FEATURES } from '../decision/catalogRows';
+import { DEPTH_FEATURES } from '../pricing/depthCatalog';
 
 export type { Feature, FeatureStatus, FeatureTier } from './featureTypes';
 
@@ -152,7 +153,7 @@ const FEATURE_CATALOG_CORE: Feature[] = [
   // v10.0: Group Scale Phase 2 — Community Infrastructure (Phases 274-283)
   { id: 'local-card-shows', name: 'Local Card Shows', description: 'Show alerts, a shopping list, a pull sheet for sell lines, table notes, and filing a buy. Not Market Movers parity.', tier: 'Bloomberg-Grade', category: 'Trading', status: 'live', path: '/local-card-shows', icon: 'MapPin', phase: 289, keywords: ['card show', 'local', 'venue', 'buying', 'deal', 'gap', 'show bag', 'worth attending', 'trip', 'budget', 'recap', 'floor', 'alert', 'shopping list', 'radius', 'duplicate', 'cost basis', 'haggle', 'table notes', 'show day', 'cheapest ask', 'cash fit', 'revisit', 'file a buy', 'pull sheet', 'sale range', 'offer ladder', 'sell ladder', 'ladder score', 'hold call', 'hold worth'] },
   { id: 'how-we-price', name: 'How We Price', description: 'Demo-tape methodology for sold comps, outlier fences, recency weights, and confidence. Not a live Market Movers or Card Ladder feed.', tier: 'Core', category: 'Analytics', status: 'live', path: '/how-we-price', icon: 'Scale', phase: 290, keywords: ['pricing', 'comps', 'methodology', 'demo', 'confidence'] },
-  { id: 'market-indexes', name: 'Market Indexes', description: 'Player, category, and custom-basket indexes from the demo sold-comp tape. Not live Market Movers or Card Ladder parity.', tier: 'Core', category: 'Analytics', status: 'live', path: '/indexes', icon: 'LineChart', phase: 291, keywords: ['index', 'nba', 'nfl', 'vintage', 'basket'] },
+  { id: 'market-indexes', name: 'Market Indexes', description: 'Player and set indexes (Prizm, Topps Chrome, Topps Update by year) from demo comps through getCardValue, plus category and custom baskets. Not live Market Movers or Card Ladder parity.', tier: 'Core', category: 'Analytics', status: 'live', path: '/indexes', icon: 'LineChart', phase: 291, keywords: ['index', 'nba', 'nfl', 'vintage', 'basket', 'wemby', 'prizm', 'chrome', 'topps update'] },
   { id: 'comps-market-pulse', name: 'Comps Market Pulse', description: 'Top movers, breadth, and volume on the demo sold-comp tape. Not a live Market Movers feed.', tier: 'Core', category: 'Analytics', status: 'live', path: '/market-pulse', icon: 'Activity', phase: 292, keywords: ['pulse', 'movers', 'breadth', 'volume', 'demo'] },
   { id: 'card-price-detail', name: 'Card Price Detail', description: 'Demo sold-comp chart, grade ladder, population, liquidity, grading ROI, and an on-device comp review. Not a live Sports Card Investor, Market Movers, or Card Ladder page.', tier: 'Core', category: 'Analytics', status: 'live', path: '/cards', icon: 'Tags', phase: 293, keywords: ['card', 'price', 'comps', 'confidence', 'pop', 'grade ladder', 'liquidity', 'grading roi'] },
   // ─── v5.1+: PRD 4.11 — Next set of features not in the industry (Frontier) ───
@@ -165,6 +166,7 @@ export const FEATURE_CATALOG: Feature[] = [
   ...FEATURE_CATALOG_CORE,
   ...FEATURE_CATALOG_ROUTE_SUPPLEMENT,
   ...DECISION_SUPPORT_FEATURES,
+  ...DEPTH_FEATURES,
 ];
 
 /** Tier display order and color configuration */

@@ -13,7 +13,8 @@ const MS_PER_DAY = 86_400_000;
 function parseValuationInstant(isoOrYmd: string): number | null {
   const trimmed = isoOrYmd.trim();
   if (!trimmed) return null;
-  const withTime = trimmed.includes('T') ? trimmed : `${trimmed}T12:00:00`;
+  // Date-only stamps are noon UTC so a stale-day count does not depend on the runner timezone.
+  const withTime = trimmed.includes('T') ? trimmed : `${trimmed}T12:00:00.000Z`;
   const t = Date.parse(withTime);
   return Number.isNaN(t) ? null : t;
 }
