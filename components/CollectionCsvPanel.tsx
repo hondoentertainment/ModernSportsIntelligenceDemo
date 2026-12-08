@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import type { CardInventory } from '../types';
-import { CSV_DISCLOSURE, applyCollectionCsv, exportCollectionCsv } from '../lib/collection/collectionCsv';
+import { CSV_DISCLOSURE, DEMO_MOVERS_CSV, applyCollectionCsv, exportCollectionCsv } from '../lib/collection/collectionCsv';
 
 interface Props {
   inventory: CardInventory[];
@@ -47,6 +47,25 @@ const CollectionCsvPanel: React.FC<Props> = ({ inventory, onApply }) => {
         <button type="button" onClick={download} className="min-h-[44px] rounded-lg border border-slate-700 px-3 py-2 text-xs font-bold text-slate-100">
           Export collection CSV
         </button>
+        {onApply ? (
+          <button
+            type="button"
+            onClick={() => {
+              const result = applyCollectionCsv(inventory, DEMO_MOVERS_CSV);
+              if (result.error) {
+                setError(result.error);
+                setMessage(null);
+                return;
+              }
+              onApply(result.inventory);
+              setError(null);
+              setMessage(`Imported the demo CSV (${result.added} new, ${result.updated} updated). Realized P/L is included when a sale is present.`);
+            }}
+            className="min-h-[44px] rounded-lg border border-slate-700 px-3 py-2 text-xs font-bold text-slate-100"
+          >
+            Import demo CSV
+          </button>
+        ) : null}
         {onApply ? (
           <label className="inline-flex min-h-[44px] cursor-pointer items-center rounded-lg border border-slate-700 px-3 py-2 text-xs font-bold text-slate-100">
             Import collection CSV
