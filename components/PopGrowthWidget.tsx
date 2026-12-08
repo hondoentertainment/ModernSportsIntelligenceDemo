@@ -19,6 +19,8 @@ import {
 interface PopGrowthWidgetProps {
   cards: CardInventory[];
   onClick?: () => void;
+  /** Labels the panel as seeded population when it is remounted on a demo card. */
+  demo?: boolean;
 }
 
 const severityColors: Record<string, { text: string; bg: string; border: string }> = {
@@ -27,7 +29,7 @@ const severityColors: Record<string, { text: string; bg: string; border: string 
   watch: { text: 'text-yellow-400', bg: 'bg-yellow-500/10', border: 'border-yellow-500/30' },
 };
 
-export const PopGrowthWidget: React.FC<PopGrowthWidgetProps> = ({ cards, onClick }) => {
+export const PopGrowthWidget: React.FC<PopGrowthWidgetProps> = ({ cards, onClick, demo = false }) => {
   const impacts = useMemo(() => getCollectionPopImpact(cards), [cards]);
   const alerts = useMemo(() => getSupplyRiskAlerts(cards), [cards]);
 
@@ -72,11 +74,10 @@ export const PopGrowthWidget: React.FC<PopGrowthWidgetProps> = ({ cards, onClick
   // Top 3 alerts
   const topAlerts: SupplyRiskAlert[] = alerts.slice(0, 3);
 
-  return (
-    <button
-      onClick={onClick}
-      className="w-full text-left bg-brand-slate border border-slate-800 rounded-[2.5rem] p-8 space-y-5 animate-in slide-in-from-bottom-8 duration-700 hover:border-slate-700 transition-all group"
-    >
+  const shell =
+    'w-full text-left bg-brand-slate border border-slate-800 rounded-[2.5rem] p-8 space-y-5 animate-in slide-in-from-bottom-8 duration-700 hover:border-slate-700 transition-all group';
+  const body = (
+    <>
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -90,6 +91,9 @@ export const PopGrowthWidget: React.FC<PopGrowthWidgetProps> = ({ cards, onClick
             <p className="text-[10px] font-black text-brand-muted uppercase tracking-[0.2em]">
               Supply tracking & alerts
             </p>
+            {demo && (
+              <p className="text-[10px] font-black uppercase tracking-widest text-rose-300">Demo pop</p>
+            )}
           </div>
         </div>
         <ChevronRight
@@ -143,7 +147,21 @@ export const PopGrowthWidget: React.FC<PopGrowthWidgetProps> = ({ cards, onClick
           </span>
         </div>
       )}
-    </button>
+    </>
+  );
+
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className={shell}>
+        {body}
+      </button>
+    );
+  }
+
+  return (
+    <section aria-label="Pop report growth" className={shell}>
+      {body}
+    </section>
   );
 };
 

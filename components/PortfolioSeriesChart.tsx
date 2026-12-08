@@ -2,6 +2,13 @@ import React, { useMemo } from 'react';
 import type { CardInventory } from '../types';
 import { PORTFOLIO_SERIES_DISCLOSURE, buildPortfolioSeries } from '../lib/analytics/portfolioSeries';
 
+/**
+ * The sold-comp chart is exported from this module so card detail can lazy-load
+ * the same chunk. The chart is SVG. Recharts stays in the vendor chunk that
+ * dashboard pages already load, not in the main bundle.
+ */
+export { default as SoldCompSeriesChart } from './pricing/SoldCompChart';
+
 interface Props {
   inventory: CardInventory[];
 }
