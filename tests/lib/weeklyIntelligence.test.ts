@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildWeeklyIntelligence,
+  exportWeeklyCsv,
   reportDigestSections,
 } from '../../lib/reports/weeklyIntelligence';
 import type { CardInventory } from '../../types';
@@ -37,10 +38,41 @@ describe('weekly intelligence', () => {
     expect(report.heldCount).toBe(1);
     expect(report.movers[0]?.player).toBe('Elly De La Cruz');
     expect(report.movers[0]?.pct).toBeGreaterThan(0);
+    expect(report.movers[0]?.confidence).toBeGreaterThanOrEqual(1);
     expect(report.unrealizedUsd).toBeGreaterThan(0);
+    expect(report.realizedUsd).toBe(0);
     const sections = reportDigestSections(report);
     expect(sections.find(section => section.heading === 'Alerts recorded')?.lines[0]).toMatch(
       /no reach alerts/i
+    );
+    expect(sections.find(section => section.heading === 'Top movers')?.lines[0]).toMatch(/confidence/i);
+  });
+
+  it('includes realized P/L in the report and the CSV', () => {
+    const sold: CardInventory = {
+      ...held,
+      id: 'sold-pl',
+      player: 'Sold Player',
+      status: 'sold',
+      purchasePrice: 80,
+      salePrice: 50,
+      realizedGainLoss: -30,
+    };
+    const report = buildWeeklyIntelligence({
+      inventory: [held, sold],
+      deals: [],
+      alerts: [],
+      nowMs: NOW,
+    });
+    expect(report.realizedUsd).toBe(-30);
+    expect(report.realized[0]?.player).toBe('Sold Player');
+    expect(report.heldCount).toBe(1);
+    const csv = exportWeeklyCsv(report);
+    expect(csv).toMatch(/realized/);
+    expect(csv).toContain('Sold Player');
+    expect(csv).toContain('-30');
+    expect(reportDigestSections(report).find(section => section.heading === 'Realized P/L')?.lines[0]).toMatch(
+      /realized/i
     );
   });
 });

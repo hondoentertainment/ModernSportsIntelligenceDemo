@@ -92,11 +92,17 @@ test.describe('Release smoke coverage', () => {
         await expect(page.getByRole('heading', { name: /^indexes$/i })).toBeVisible();
         await expect(page.getByRole('heading', { name: /nba rookies/i })).toBeVisible();
         await expect(page.getByText(/not in the catalog/i)).toBeVisible();
+        await page.getByRole('tab', { name: /ratio desk/i }).click();
+        await expect(page.getByTestId('ratio-desk')).toBeVisible();
+        await expect(page.getByText(/^median$/i).first()).toBeVisible();
+        await expect(page.getByText(/not live psa/i)).toBeVisible();
 
         await page.goto('/#/market-pulse');
         await expect(page.getByRole('heading', { name: /market pulse/i })).toBeVisible();
         await expect(page.getByRole('heading', { name: /breadth/i })).toBeVisible();
         await expect(page.getByRole('heading', { name: /volume/i })).toBeVisible();
+        await expect(page.getByTestId('demo-hot-list')).toBeVisible();
+        await expect(page.getByText(/not the Sports Card Investor Hot List/i)).toBeVisible();
 
         await page.goto('/#/cards');
         await expect(page.getByRole('heading', { name: /card prices/i })).toBeVisible();

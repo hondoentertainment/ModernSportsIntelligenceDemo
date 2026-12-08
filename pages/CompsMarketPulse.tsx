@@ -1,7 +1,9 @@
-import { useMemo } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import PriceTruthMark from '../components/pricing/PriceTruthMark';
 import { formatUsd } from '../lib/pricing/soldTape/format';
 import { compsMarketPulse } from '../lib/pricing/soldTape/indexes';
+
+const DemoHotList = lazy(() => import('../components/reports/DemoHotList'));
 
 export default function CompsMarketPulse() {
   const pulse = useMemo(() => compsMarketPulse(), []);
@@ -71,6 +73,10 @@ export default function CompsMarketPulse() {
           </ul>
         </div>
       </section>
+
+      <Suspense fallback={<p className="text-sm text-slate-400">Loading the demo hot list…</p>}>
+        <DemoHotList />
+      </Suspense>
     </article>
   );
 }

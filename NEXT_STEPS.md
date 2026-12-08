@@ -1053,3 +1053,16 @@ upgrade** — `npm ci` will refuse the engine constraint.
 | Labs boundary                 | `lib/productionLaunch.ts`                                                           |
 | Forward roadmap (post Wave-5) | `plans/PRODUCT_ROADMAP_2026Q4.md`                                                   |
 | Feature inventory vs catalog  | `plans/FEATURE_ROADMAP_REVIEW.md`                                                   |
+
+## Wave D — action and workflow (demo tape)
+
+Sports Card Investor and Market Movers still lead on live tape. This pass is the local action layer on the seeded book. Copy does not claim live Market Movers, Card Ladder, or Sports Card Investor parity. No `VITE_FF_REAL_*` flip. No email or server push is sent. Gzip cap stays 3,350,000.
+
+| Slice                    | Where                                                                                                                                                                                 | Honest limit                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| **One Price Truth mark** | `/deals` and `/weekly-intelligence` call `getCardValue`. Confidence is on the row.                                                                                                    | A print that is not on the demo tape is a low-confidence fallback of the seeded comp median. |
+| **Demo hot list**        | `/market-pulse` and `/weekly-intelligence`. Buy, Watch, or Sell, with comps move, confidence, demo pop trend, player-index move, and ratio gap.                                       | Labeled demo. Not the Sports Card Investor Hot List.                                         |
+| **Scan variant picker**  | `/scan-intake`. Year, set, parallel, number, and match confidence. One-tap confirm, two-candidate compare, manual catalog search.                                                     | Seeded catalog. Not a live vision model.                                                     |
+| **Ratio desk**           | Tab on `/indexes`. Grade, player, and variation ratios with avg, median, std dev, min, and max. An outlier versus the ratio links to `/deals`.                                        | Demo tape plus this book. Not live PSA.                                                      |
+| **Deal filters**         | `/deals`. Great Deal threshold, min price, and a confidence filter that flags low-confidence asks.                                                                                    | Demo listings. The eBay Browse flag is not turned on here.                                   |
+| **Print and CSV**        | Weekly report prints from the browser. The weekly CSV includes realized P/L. Collection CSV export includes realized P/L and can import a demo file with Market Movers-style columns. | No jsPDF. The import does not connect to Market Movers.                                      |

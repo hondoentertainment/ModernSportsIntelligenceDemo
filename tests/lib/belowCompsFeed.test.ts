@@ -8,6 +8,8 @@ import {
   DEMO_DEAL_SEEDS,
   demoDeals,
   filterDeals,
+  GREAT_DEAL_PCT,
+  isGreatDeal,
   loadDealsFeed,
   saveDealPin,
 } from '../../lib/deals/belowCompsFeed';
@@ -23,7 +25,10 @@ describe('below comps feed', () => {
     expect(deals.some(deal => deal.player === 'Aaron Judge')).toBe(false);
     const ohtani = deals.find(deal => deal.id === 'deal-ohtani');
     expect(ohtani?.pctBelow).toBeGreaterThan(0);
-    expect(ohtani?.valuationLabel).toMatch(/sold-comp consensus/i);
+    expect(ohtani?.valuationLabel).toMatch(/price truth/i);
+    expect(ohtani?.valuationLabel).toMatch(/confidence/i);
+    expect(ohtani?.confidence).toBeGreaterThanOrEqual(1);
+    expect(ohtani?.lowConfidence).toBe(true);
     expect(ohtani?.source).toBe('demo');
     expect(BELOW_COMPS_DISCLOSURE).toMatch(/not Market Movers/i);
   });
@@ -36,6 +41,15 @@ describe('below comps feed', () => {
       true
     );
     expect(filterDeals(deals, { maxPrice: 50 }).every(row => row.askUsd <= 50)).toBe(true);
+    const priced = filterDeals(deals, { minPrice: 2000 });
+    expect(priced.length).toBeGreaterThan(0);
+    expect(priced.every(row => row.askUsd >= 2000)).toBe(true);
+    expect(filterDeals(deals, { confidence: 'low' }).every(row => row.lowConfidence)).toBe(true);
+    expect(filterDeals(deals, { confidence: 'supported' })).toEqual([]);
+    const great = filterDeals(deals, { greatDealOnly: true, greatDealPct: GREAT_DEAL_PCT });
+    expect(great.every(row => isGreatDeal(row, GREAT_DEAL_PCT))).toBe(true);
+    expect(great.length).toBeGreaterThan(0);
+    expect(filterDeals(deals, { greatDealOnly: true, greatDealPct: 90 })).toEqual([]);
   });
 
   it('scores a browse ask only when the title is that card and grade', () => {

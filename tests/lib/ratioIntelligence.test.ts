@@ -1,14 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import {
+  RATIO_DESK_DISCLOSURE,
   RATIO_INTELLIGENCE_DISCLOSURE,
   analyzeGradeRatios,
   analyzePlayerRatios,
-    analyzeVariationRatios,
-    buildRatioIntelligenceReport,
-    gradeRatioForCard,
-    parseGradeNumber,
-    variationFamilySet,
-    variationKind,
+  analyzeVariationRatios,
+  assembleRatioDesk,
+  compareRatioDeskPoints,
+  buildRatioDesk,
+  buildRatioIntelligenceReport,
+  gradeRatioForCard,
+  outlierKeys,
+  parseGradeNumber,
+  ratioSamplesFromMarks,
+  ratioStats,
+  samplesFromReport,
+  variationFamilySet,
+  variationKind,
+  type RatioIntelligenceReport,
+  type RatioSample,
 } from '../../lib/analytics/ratioIntelligence';
 import { makeCard } from '../helpers';
 import type { MarketComp } from '../../types';
@@ -252,5 +262,163 @@ describe('ratioIntelligence', () => {
     expect(report.disclosure).toBe(RATIO_INTELLIGENCE_DISCLOSURE);
     expect(report.grades.length).toBeGreaterThan(0);
     expect(analyzeGradeRatios([makeCard({ status: 'sold' })])).toEqual([]);
+  });
+});
+
+function sample(partial: Partial<RatioSample> & Pick<RatioSample, 'id' | 'kind' | 'ratio'>): RatioSample {
+  return {
+    label: partial.label ?? partial.id,
+    player: partial.player ?? 'Ada',
+    ...partial,
+  };
+}
+
+describe('ratio desk', () => {
+  it('summarizes avg, median, std dev, min, and max', () => {
+    expect(ratioStats([])).toEqual({ count: 0, avg: null, median: null, stdDev: null, min: null, max: null });
+    expect(ratioStats([0, Number.NaN, -2])).toEqual({
+      count: 0,
+      avg: null,
+      median: null,
+      stdDev: null,
+      min: null,
+      max: null,
+    });
+    expect(ratioStats([4])).toEqual({ count: 1, avg: 4, median: 4, stdDev: 0, min: 4, max: 4 });
+    const even = ratioStats([1, 3]);
+    expect(even.median).toBe(2);
+    expect(even.stdDev).toBeGreaterThan(0);
+    expect(ratioStats([2, 2, 2]).stdDev).toBe(0);
+  });
+
+  it('flags a ratio outside the spread and stays quiet when the spread is flat', () => {
+    const tight = [1, 2, 3, 4, 5].map((ratio, index) => sample({ id: `g${index}`, kind: 'grade', ratio }));
+    expect(outlierKeys([...tight, sample({ id: 'spike', kind: 'grade', ratio: 100 })]).has('grade:spike')).toBe(true);
+    const low = [1, 100, 101, 102, 103, 104].map((ratio, index) =>
+      sample({ id: `p${index}`, kind: 'player', ratio }),
+    );
+    expect([...outlierKeys(low)]).toContain('player:p0');
+    const flat = [2, 2, 2, 2, 2].map((ratio, index) => sample({ id: `f${index}`, kind: 'variation', ratio }));
+    expect(outlierKeys(flat).size).toBe(0);
+    expect(outlierKeys([sample({ id: 'only', kind: 'grade', ratio: 9 })]).size).toBe(0);
+  });
+
+  it('builds desk points from marks, book ratios, and the demo tape', () => {
+    expect(
+      ratioSamplesFromMarks([
+        { cardId: 'blank', player: '  ', year: 2020, set: 'A', grade: '10', mark: 10 },
+        { cardId: 'zero', player: 'Solo', year: 2020, set: 'A', grade: '10', mark: 0 },
+        { cardId: 'none', player: 'Solo', year: 2020, set: 'A', grade: '10', mark: null },
+        { cardId: 'one', player: 'Solo', year: 2020, set: 'A', grade: '10', mark: 20 },
+      ]),
+    ).toEqual([]);
+
+    const paired = ratioSamplesFromMarks([
+      { cardId: 'b', player: 'Ann', year: 2020, set: 'Chrome', grade: '10', mark: 100 },
+      { cardId: 'a', player: 'Ann', year: 2020, set: 'Paper', grade: '10', mark: 100 },
+      { cardId: 'raw', player: 'Bea', year: 2021, set: 'Paper', grade: null, mark: 40 },
+      { cardId: 'gem', player: 'Bea', year: 2021, set: 'Refractor', grade: '10', mark: 120 },
+      { cardId: 'old', player: 'Bea', year: 2019, set: 'Paper', grade: '9', mark: 30 },
+    ]);
+    expect(paired.some((row) => row.kind === 'player' && row.player === 'Ann')).toBe(true);
+    expect(paired.some((row) => row.kind === 'grade' && row.player === 'Ann')).toBe(false);
+    expect(paired.some((row) => row.kind === 'variation' && row.ratio === 1)).toBe(true);
+    expect(paired.some((row) => row.kind === 'grade' && row.label.includes('raw'))).toBe(true);
+
+    const emptyReport: RatioIntelligenceReport = {
+      grades: [
+        {
+          cardId: 'x',
+          player: 'X',
+          year: 2020,
+          set: 'S',
+          rawMark: null,
+          psa9: null,
+          psa10: 10,
+          psa10Over9: null,
+          psa9OverRaw: null,
+          psa10OverRaw: null,
+          source: 'heuristic',
+          thinTape: true,
+          missingGrades: ['raw', 'psa9'],
+          rationale: '',
+        },
+      ],
+      players: [
+        { player: 'Y', cards: [], highOverLow: null, medianMark: 1, thinTape: true, rationale: '' },
+      ],
+      variations: [
+        {
+          familyKey: 'k',
+          player: 'Z',
+          year: 2020,
+          set: 'S',
+          baseMark: null,
+          variationKind: 'parallel',
+          variationMark: 1,
+          variationCardId: 'z',
+          variationLabel: 'z',
+          ratioVsBase: null,
+          thinTape: true,
+          rationale: '',
+        },
+      ],
+      thinCount: 0,
+      heuristicCount: 1,
+      disclosure: RATIO_INTELLIGENCE_DISCLOSURE,
+    };
+    expect(samplesFromReport(emptyReport)).toEqual([]);
+
+    const desk = assembleRatioDesk([
+      sample({ id: 'g-spike', kind: 'grade', ratio: 100, player: 'Shohei Ohtani', label: 'Spike' }),
+      ...[1, 2, 3, 4, 5].map((ratio, index) => sample({ id: `g${index}`, kind: 'grade', ratio, label: `G${index}` })),
+      sample({ id: 'p-a', kind: 'player', ratio: 2, label: 'Beta', player: 'Beta' }),
+      sample({ id: 'p-b', kind: 'player', ratio: 2, label: 'Alpha', player: 'Alpha' }),
+      sample({ id: 'v1', kind: 'variation', ratio: 1.5, player: 'Ada' }),
+    ]);
+    expect(desk.disclosure).toBe(RATIO_DESK_DISCLOSURE);
+    expect(desk.disclosure).toMatch(/not live/i);
+    expect(desk.grade.max).toBe(100);
+    expect(desk.grade.median).not.toBeNull();
+    expect(desk.player.count).toBe(2);
+    expect(desk.variation.stdDev).toBe(0);
+    expect(desk.points.some((point) => point.outlierVsRatio && point.dealsHref.includes('Shohei%20Ohtani'))).toBe(true);
+    expect(desk.points.find((point) => point.id === 'p-a')?.outlierVsRatio).toBe(false);
+    const spike = desk.points.find((point) => point.id === 'g-spike');
+    const quiet = desk.points.find((point) => point.id === 'g0');
+    if (!spike || !quiet) throw new Error('expected grade points');
+    expect(compareRatioDeskPoints(spike, quiet)).toBe(-1);
+    expect(compareRatioDeskPoints(quiet, spike)).toBe(1);
+    expect(compareRatioDeskPoints(spike, { ...spike, kind: 'player' })).not.toBe(0);
+
+    const fromTape = buildRatioDesk(
+      [
+        makeCard({
+          id: 'ladder',
+          player: 'Trout',
+          year: 2011,
+          set: 'Update',
+          currentValue: 100,
+          salesData: [
+            comp('raw NM', 100),
+            comp('PSA 9', 180),
+            comp('PSA 10', 400),
+          ],
+        }),
+        makeCard({ id: 'sib', player: 'Trout', year: 2018, set: 'Chrome', currentValue: 40 }),
+        makeCard({
+          id: 'ref',
+          player: 'Trout',
+          year: 2011,
+          set: 'Update Refractor',
+          currentValue: 250,
+        }),
+      ],
+      Date.parse('2026-12-08T15:00:00.000Z'),
+    );
+    expect(fromTape.grade.count).toBeGreaterThan(0);
+    expect(fromTape.player.count).toBeGreaterThan(0);
+    expect(fromTape.variation.count).toBeGreaterThan(0);
+    expect(buildRatioDesk([], Date.parse('2026-12-08T15:00:00.000Z')).player.count).toBeGreaterThan(0);
   });
 });
