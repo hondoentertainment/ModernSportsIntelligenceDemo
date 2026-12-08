@@ -7,6 +7,7 @@
  * Run against a running preview server (default http://localhost:4173).
  * Override with SMOKE_BASE_URL=http://localhost:3000 for the dev server.
  */
+const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
@@ -42,6 +43,19 @@ function extractNavRoutes() {
         seen.add(r.path);
         return true;
     });
+}
+
+function extractPublicRoutes() {
+    const script = path.join(__dirname, 'print-public-routes.ts');
+    const out = execFileSync(process.execPath, ['--import', 'tsx', script], {
+        encoding: 'utf8',
+        cwd: path.join(__dirname, '..'),
+    });
+    const parsed = JSON.parse(out);
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+        throw new Error('public reach routes missing');
+    }
+    return parsed;
 }
 
 async function ensureDemoLogin(page) {
@@ -111,7 +125,14 @@ async function visitRoute(page, route) {
 }
 
 (async () => {
-    const allRoutes = extractNavRoutes();
+    const navRoutes = extractNavRoutes();
+    const publicRoutes = extractPublicRoutes();
+    const seen = new Set();
+    const allRoutes = [...navRoutes, ...publicRoutes].filter((route) => {
+        if (seen.has(route.path)) return false;
+        seen.add(route.path);
+        return true;
+    });
     const routes = ONLY ? allRoutes.filter(r => ONLY.includes(r.path) || ONLY.includes(r.id)) : allRoutes;
     console.log(`[smoke] Testing ${routes.length} unique routes against ${BASE_URL}`);
 
