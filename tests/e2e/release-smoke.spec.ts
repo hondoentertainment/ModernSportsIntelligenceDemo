@@ -77,6 +77,37 @@ test.describe('Release smoke coverage', () => {
         await expect(page.getByTestId('price-history-demo-label')).toContainText(/seeded price history/i);
     });
 
+    test('pricing trust routes stay on the demo tape', async ({ page }) => {
+        await page.evaluate(() => {
+            localStorage.setItem('msi-guided-tour-completed', JSON.stringify('true'));
+        });
+
+        await page.goto('/#/how-we-price');
+        await expect(page.getByRole('heading', { name: /how we price/i })).toBeVisible({ timeout: 15_000 });
+        await expect(page.getByText(/demo_synthetic/i).first()).toBeVisible();
+        await expect(page.getByText(/not configured/i).first()).toBeVisible();
+        await expect(page.getByRole('status', { name: /^live$/i })).toHaveCount(0);
+
+        await page.goto('/#/indexes');
+        await expect(page.getByRole('heading', { name: /^indexes$/i })).toBeVisible();
+        await expect(page.getByRole('heading', { name: /nba rookies/i })).toBeVisible();
+        await expect(page.getByText(/not in the catalog/i)).toBeVisible();
+
+        await page.goto('/#/market-pulse');
+        await expect(page.getByRole('heading', { name: /market pulse/i })).toBeVisible();
+        await expect(page.getByRole('heading', { name: /breadth/i })).toBeVisible();
+        await expect(page.getByRole('heading', { name: /volume/i })).toBeVisible();
+
+        await page.goto('/#/cards/11');
+        await expect(page.getByRole('heading', { name: /riley greene/i })).toBeVisible();
+        await expect(page.getByRole('status', { name: /demo/i }).first()).toBeVisible();
+        await expect(page.getByText(/accepted best offer/i).first()).toBeVisible();
+        await expect(page.getByRole('status', { name: /^live$/i })).toHaveCount(0);
+
+        await page.goto('/#/');
+        await expect(page.getByTestId('portfolio-index-compare')).toBeVisible({ timeout: 15_000 });
+    });
+
     test('feature search opens and shows featured features', async ({ page }) => {
         await page.goto('/#/');
         await expect(page.locator('#main-content')).toBeVisible({ timeout: 15_000 });

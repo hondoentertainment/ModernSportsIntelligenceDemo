@@ -21,6 +21,7 @@ import HoldCallAlerts from '../components/HoldCallAlerts';
 import ValuationProvenanceChips from '../components/ValuationProvenanceChips';
 import { preferredValueForCard, preferredValueForTarget } from '../lib/pricing/compConsensus';
 import { buildPricingTruthForCard, chipsFromPricingTruth } from '../lib/pricing/pricingTruth';
+import PriceTruthMark from '../components/pricing/PriceTruthMark';
 import { valuationBadgeVariantForEntity } from '../lib/utils/valuationProvenance';
 
 const Favorites: React.FC = () => {
@@ -366,6 +367,14 @@ const Favorites: React.FC = () => {
                             title={truthChips.title}
                           />
                         )}
+                        <PriceTruthMark
+                          cardId={fav.cardId}
+                          player={fav.player}
+                          grader={card?.isGraded ? (card.gradingCompany ?? 'Other') : card ? 'RAW' : undefined}
+                          grade={card ? (card.isGraded ? (card.grade ?? null) : null) : undefined}
+                          lastKnown={displayValue ?? null}
+                          compact
+                        />
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
