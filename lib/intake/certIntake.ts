@@ -13,7 +13,8 @@ export interface CertIntakeHit {
   company: IntakeCompany;
   identifier: string;
   card: ScanCatalogCard;
-  certNumber: string;
+  /** Absent for ungraded UPC / sealed products. Never a slab cert in that case. */
+  certNumber?: string;
   mock: boolean;
   honestyLabel: string;
 }
@@ -47,13 +48,12 @@ export function detectIntakeCompany(
   return { company: fallback, identifier: trimmed };
 }
 
-function cardFromPartial(
-  partial: NonNullable<ResolvedScanCard['card']>,
-  company: IntakeCompany,
-  certNumber: string
-): ScanCatalogCard {
+function cardFromResolved(resolved: ResolvedScanCard): ScanCatalogCard {
+  const partial = resolved.card ?? {};
+  const ungraded = resolved.kind === 'upc' || partial.isGraded === false;
+  const certNumber = ungraded ? '' : partial.certNumber || resolved.identifier;
   return {
-    id: `${company.toLowerCase()}-${certNumber}`,
+    id: ungraded ? `upc-${resolved.identifier}` : `psa-${certNumber}`,
     player: partial.player || 'Unknown player',
     year: partial.year || new Date().getFullYear(),
     manufacturer: partial.manufacturer || 'Unknown',
@@ -61,8 +61,8 @@ function cardFromPartial(
     cardNumber: partial.cardNumber || 'N/A',
     sport: partial.sport || 'Baseball',
     league: partial.league || 'MLB',
-    grade: partial.grade || '10',
-    gradingCompany: company,
+    grade: ungraded ? 'Raw' : partial.grade || '10',
+    gradingCompany: ungraded ? null : 'PSA',
     compUsd: typeof partial.currentValue === 'number' ? partial.currentValue : 0,
   };
 }
@@ -114,13 +114,15 @@ export async function lookupSlabCert(
         error: resolved.error || 'No cert match.',
       };
     }
+    const ungraded = resolved.kind === 'upc' || resolved.card.isGraded === false;
     const liveAdapter =
-      resolved.source === 'psa_adapter' && /live PSA/i.test(resolved.honestyLabel);
+      !ungraded && resolved.source === 'psa_adapter' && /live PSA/i.test(resolved.honestyLabel);
+    const certNumber = ungraded ? undefined : resolved.card.certNumber || resolved.identifier;
     return {
       company,
       identifier: resolved.identifier,
-      card: cardFromPartial(resolved.card, 'PSA', resolved.card.certNumber || resolved.identifier),
-      certNumber: resolved.card.certNumber || resolved.identifier,
+      card: cardFromResolved(resolved),
+      certNumber,
       mock: !liveAdapter,
       honestyLabel: resolved.honestyLabel,
     };
@@ -133,14 +135,14 @@ export async function lookupSlabCert(
       company,
       identifier: digits,
       card: null,
-      mock: !adapter.isLive(),
-      honestyLabel: mockLabel(company, adapter.isLive()),
+      mock: true,
+      honestyLabel: `Enter a ${company} cert number. Not a live cert check.`,
       error: `Enter a ${company} cert number (at least 5 digits).`,
     };
   }
   try {
     const result = await adapter.verifyCert(digits);
-    const live = adapter.isLive();
+    const live = result.source === 'live';
     return {
       company,
       identifier: digits,

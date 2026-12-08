@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { detectIntakeCompany, lookupSlabCert } from '../../lib/intake/certIntake';
+import { intakeDraftToCard } from '../../lib/intake/intakeQueue';
 
 describe('cert intake', () => {
   it('detects BGS and SGC prefixes and otherwise keeps the requested company', () => {
@@ -24,9 +25,38 @@ describe('cert intake', () => {
     if (result.card) expect(result.card.gradingCompany).toBe('BGS');
   });
 
+  it('keeps a demo UPC ungraded and does not store the barcode as a cert', async () => {
+    const result = await lookupSlabCert('887521123456', 'PSA');
+    expect(result.card?.gradingCompany).toBeNull();
+    expect(result.card?.grade).toBe('Raw');
+    expect(result.certNumber).toBeUndefined();
+    expect(result.honestyLabel).toMatch(/not a live product/i);
+    if (!result.card || result.certNumber) return;
+    const card = intakeDraftToCard({
+      id: 'upc-1',
+      player: result.card.player,
+      year: result.card.year,
+      manufacturer: result.card.manufacturer,
+      set: result.card.set,
+      cardNumber: result.card.cardNumber,
+      sport: result.card.sport,
+      league: result.card.league,
+      grade: result.card.grade,
+      gradingCompany: result.card.gradingCompany,
+      purchasePrice: 20,
+      purchaseDate: '2026-12-01',
+      compUsd: result.card.compUsd,
+      honestyLabel: result.honestyLabel,
+      mock: true,
+    });
+    expect(card.isGraded).toBe(false);
+    expect(card.certNumber).toBeUndefined();
+    expect(card.gradingCompany).toBeUndefined();
+  });
+
   it('rejects a short SGC number without calling it live', async () => {
     const result = await lookupSlabCert('SGC 12', 'SGC');
     expect(result.card).toBeNull();
-    expect(result.honestyLabel).toMatch(/simulated SGC/i);
+    expect(result.honestyLabel).toMatch(/not a live cert check/i);
   });
 });

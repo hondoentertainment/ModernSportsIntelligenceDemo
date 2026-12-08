@@ -20,6 +20,7 @@ describe('bgsAdapter', () => {
     expect(result.grade).toBeDefined();
     expect(result.subgrades).toBeDefined();
     expect(result.subgrades!.length).toBe(4);
+    expect(result.source).toBe('mock');
   });
 
   it('BGS subgrades have all 4 categories', async () => {

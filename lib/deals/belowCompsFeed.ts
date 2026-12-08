@@ -18,10 +18,21 @@ export interface DealSeed {
   id: string;
   player: string;
   detail: string;
+  year: number;
+  setName: string;
+  cardNumber: string;
   sport: Sport;
   grade: string;
   askUsd: number;
   compPrices: number[];
+}
+
+export interface BrowseSearchQuery {
+  player: string;
+  year: string;
+  setName: string;
+  cardNumber: string;
+  grade: string;
 }
 
 export interface BelowCompDeal {
@@ -73,6 +84,9 @@ export const DEMO_DEAL_SEEDS: readonly DealSeed[] = [
     id: 'deal-ohtani',
     player: 'Shohei Ohtani',
     detail: '2018 Topps Update #150',
+    year: 2018,
+    setName: 'Update',
+    cardNumber: '150',
     sport: 'Baseball',
     grade: 'PSA 10',
     askUsd: 1400,
@@ -82,6 +96,9 @@ export const DEMO_DEAL_SEEDS: readonly DealSeed[] = [
     id: 'deal-trout',
     player: 'Mike Trout',
     detail: '2011 Topps Update #US175',
+    year: 2011,
+    setName: 'Update',
+    cardNumber: 'US175',
     sport: 'Baseball',
     grade: 'PSA 9',
     askUsd: 710,
@@ -91,6 +108,9 @@ export const DEMO_DEAL_SEEDS: readonly DealSeed[] = [
     id: 'deal-tatum',
     player: 'Jayson Tatum',
     detail: '2024 Prizm #281',
+    year: 2024,
+    setName: 'Prizm',
+    cardNumber: '281',
     sport: 'Basketball',
     grade: 'BGS 9.5',
     askUsd: 150,
@@ -100,6 +120,9 @@ export const DEMO_DEAL_SEEDS: readonly DealSeed[] = [
     id: 'deal-wemby',
     player: 'Victor Wembanyama',
     detail: '2023 Prizm #136',
+    year: 2023,
+    setName: 'Prizm',
+    cardNumber: '136',
     sport: 'Basketball',
     grade: 'PSA 10',
     askUsd: 1100,
@@ -109,6 +132,9 @@ export const DEMO_DEAL_SEEDS: readonly DealSeed[] = [
     id: 'deal-mahomes',
     player: 'Patrick Mahomes',
     detail: '2017 Prizm #269',
+    year: 2017,
+    setName: 'Prizm',
+    cardNumber: '269',
     sport: 'Football',
     grade: 'SGC 10',
     askUsd: 2400,
@@ -118,6 +144,9 @@ export const DEMO_DEAL_SEEDS: readonly DealSeed[] = [
     id: 'deal-stroud',
     player: 'CJ Stroud',
     detail: '2023 Optic #201',
+    year: 2023,
+    setName: 'Optic',
+    cardNumber: '201',
     sport: 'Football',
     grade: 'Raw',
     askUsd: 28,
@@ -127,6 +156,9 @@ export const DEMO_DEAL_SEEDS: readonly DealSeed[] = [
     id: 'deal-judge-fair',
     player: 'Aaron Judge',
     detail: '2022 Topps Chrome #99',
+    year: 2022,
+    setName: 'Chrome',
+    cardNumber: '99',
     sport: 'Baseball',
     grade: 'PSA 10',
     askUsd: 700,
@@ -326,29 +358,43 @@ export function appendSavedDealPins(
   };
 }
 
+/** A browse title has to name this player, year, set, number, and grade. */
+export function browseTitleMatchesSeed(
+  title: string,
+  seed: Pick<DealSeed, 'player' | 'year' | 'setName' | 'cardNumber' | 'grade'>
+): boolean {
+  const hay = title.toLowerCase();
+  const playerOk = seed.player
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every(token => hay.includes(token));
+  if (!playerOk) return false;
+  if (!hay.includes(String(seed.year))) return false;
+  if (!hay.includes(seed.setName.toLowerCase())) return false;
+  if (!hay.includes(seed.cardNumber.toLowerCase())) return false;
+  if (seed.grade.toLowerCase() === 'raw') return !/\b(psa|bgs|sgc|csg)\b/.test(hay);
+  return hay.includes(seed.grade.toLowerCase());
+}
+
 export function dealsFromBrowseSummaries(input: {
   summaries: BrowseSummary[];
-  player: string;
-  detail: string;
-  sport: Sport;
-  grade: string;
-  compPrices: number[];
+  seed: DealSeed;
   nowMs?: number;
 }): BelowCompDeal[] {
   const nowMs = input.nowMs ?? Date.now();
   const rows: BelowCompDeal[] = [];
   input.summaries.forEach((summary, index) => {
+    const title = summary.title?.trim() || '';
+    if (!browseTitleMatchesSeed(title, input.seed)) return;
     const ask = Number(summary.price?.value);
     if (!Number.isFinite(ask) || ask <= 0) return;
     const scored = scoreDealSeed(
       {
-        id: `ebay-${summary.itemId || index}-${input.player}`,
-        player: input.player,
-        detail: summary.title?.trim() || input.detail,
-        sport: input.sport,
-        grade: input.grade,
+        ...input.seed,
+        id: `ebay-${summary.itemId || index}-${input.seed.id}`,
+        detail: title,
         askUsd: ask,
-        compPrices: input.compPrices,
       },
       nowMs,
       'ebay-browse'
@@ -360,7 +406,7 @@ export function dealsFromBrowseSummaries(input: {
 
 export async function loadDealsFeed(options?: {
   ebayLive?: boolean;
-  search?: (player: string) => Promise<BrowseSummary[]>;
+  search?: (query: BrowseSearchQuery) => Promise<BrowseSummary[]>;
   nowMs?: number;
 }): Promise<DealsFeedResult> {
   const nowMs = options?.nowMs ?? Date.now();
@@ -374,18 +420,14 @@ export async function loadDealsFeed(options?: {
   try {
     const extra: BelowCompDeal[] = [];
     for (const seed of DEMO_DEAL_SEEDS) {
-      const summaries = await options.search(seed.player);
-      extra.push(
-        ...dealsFromBrowseSummaries({
-          summaries,
-          player: seed.player,
-          detail: seed.detail,
-          sport: seed.sport,
-          grade: seed.grade,
-          compPrices: seed.compPrices,
-          nowMs,
-        })
-      );
+      const summaries = await options.search({
+        player: seed.player,
+        year: String(seed.year),
+        setName: seed.setName,
+        cardNumber: seed.cardNumber,
+        grade: seed.grade,
+      });
+      extra.push(...dealsFromBrowseSummaries({ summaries, seed, nowMs }));
     }
     const seen = new Set(demo.map(row => row.id));
     const merged = [...demo];

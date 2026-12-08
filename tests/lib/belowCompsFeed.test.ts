@@ -3,7 +3,9 @@ import {
   BELOW_COMPS_DISCLOSURE,
   appendSavedDealPins,
   dealToTargetDraft,
+  browseTitleMatchesSeed,
   dealsFromBrowseSummaries,
+  DEMO_DEAL_SEEDS,
   demoDeals,
   filterDeals,
   loadDealsFeed,
@@ -36,22 +38,27 @@ describe('below comps feed', () => {
     expect(filterDeals(deals, { maxPrice: 50 }).every(row => row.askUsd <= 50)).toBe(true);
   });
 
-  it('merges a browse ask only when it is under the seeded comp', () => {
+  it('scores a browse ask only when the title is that card and grade', () => {
+    const seed = DEMO_DEAL_SEEDS.find(row => row.id === 'deal-ohtani');
+    expect(seed).toBeTruthy();
+    if (!seed) return;
+    const match = 'Shohei Ohtani 2018 Topps Update #150 PSA 10';
+    const raw = 'Shohei Ohtani 2024 Topps Chrome raw';
+    expect(browseTitleMatchesSeed(match, seed)).toBe(true);
+    expect(browseTitleMatchesSeed(raw, seed)).toBe(false);
     const rows = dealsFromBrowseSummaries({
       summaries: [
-        { itemId: '1', title: 'Ohtani lot', price: { value: '900' } },
-        { itemId: '2', title: 'Ohtani ask', price: { value: '5000' } },
+        { itemId: '1', title: match, price: { value: '900' } },
+        { itemId: '2', title: raw, price: { value: '40' } },
+        { itemId: '3', title: match, price: { value: '5000' } },
       ],
-      player: 'Shohei Ohtani',
-      detail: '2018 Topps Update #150',
-      sport: 'Baseball',
-      grade: 'PSA 10',
-      compPrices: [1800, 1850, 1920],
+      seed,
       nowMs: NOW,
     });
     expect(rows).toHaveLength(1);
     expect(rows[0].source).toBe('ebay-browse');
     expect(rows[0].askUsd).toBe(900);
+    expect(rows[0].grade).toBe('PSA 10');
   });
 
   it('stays on the demo feed when the browse flag is off and falls back when search throws', async () => {

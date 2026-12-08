@@ -38,8 +38,15 @@ const DealsFeed: React.FC = () => {
     void loadDealsFeed({
       ebayLive,
       search: ebayLive
-        ? async name => {
-            const response = await ebayAdapter.searchListings({ playerName: name, limit: 5 });
+        ? async query => {
+            const response = await ebayAdapter.searchListings({
+              playerName: query.player,
+              cardYear: query.year,
+              cardSet: query.setName,
+              cardNumber: query.cardNumber,
+              grade: query.grade,
+              limit: 5,
+            });
             return response.itemSummaries ?? [];
           }
         : undefined,

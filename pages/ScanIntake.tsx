@@ -190,8 +190,12 @@ const ScanIntake: React.FC = () => {
       return;
     }
     const card = intakeDraftToCard(draft);
-    await addCard(card);
-    await new Promise((resolve) => {
+    const saved = await addCard(card);
+    if (!saved) {
+      setMessage(`${draft.player} was not saved. It stays in the queue so you can retry.`);
+      return;
+    }
+    await new Promise(resolve => {
       setTimeout(resolve, 0);
     });
     persistFiledCard(card, MOCK_CARDS);
@@ -228,18 +232,22 @@ const ScanIntake: React.FC = () => {
       );
       return;
     }
+    let filed = 0;
     for (const row of rows) {
       const card = intakeDraftToCard(row);
-      await addCard(card);
-      await new Promise((resolve) => {
+      const saved = await addCard(card);
+      if (!saved) {
+        setMessage(`${row.player} was not saved. It stays in the queue so you can retry.`);
+        return;
+      }
+      await new Promise(resolve => {
         setTimeout(resolve, 0);
       });
       persistFiledCard(card, MOCK_CARDS);
       removeIntake(row.id);
+      filed += 1;
     }
-    setMessage(
-      `Added ${rows.length} queued card${rows.length === 1 ? '' : 's'} to the collection.`
-    );
+    setMessage(`Added ${filed} queued card${filed === 1 ? '' : 's'} to the collection.`);
   };
 
   return (

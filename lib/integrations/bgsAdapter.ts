@@ -33,6 +33,11 @@ export interface BGSCertResult {
   labelType?: string;
   imageUrl?: string;
   lookupDate: string;
+  /**
+   * Where this cert came from. A live request that falls back after an error
+   * is `mock`, even when the real-data flag is on.
+   */
+  source: 'live' | 'mock';
 }
 
 export interface BGSPopReportResult {
@@ -79,6 +84,7 @@ function mockBGSCertLookup(certNumber: string, company: 'BGS' | 'SGC'): BGSCertR
       ? (gradeValue === '10' ? 'Pristine' : gradeValue === '9.5' ? 'Gem Mint' : 'Standard')
       : (gradeValue === '10' ? 'Pristine' : 'Standard'),
     lookupDate: new Date().toISOString(),
+    source: 'mock',
   };
 }
 
@@ -106,7 +112,10 @@ function mockBGSPopReport(player: string, year: string, set: string, company: 'B
 
 // ─── Real API Calls ───────────────────────────────────────────────
 
-async function realCertLookup(certNumber: string, company: 'BGS' | 'SGC'): Promise<BGSCertResult> {
+async function realCertLookup(
+  certNumber: string,
+  company: 'BGS' | 'SGC',
+): Promise<Omit<BGSCertResult, 'source'>> {
   return withRetry(
     () => serverApiRequest<BGSCertResult>(`/api/grading/${company.toLowerCase()}/cert`, {
       method: 'POST',
@@ -139,7 +148,8 @@ function createGradingAdapter(company: 'BGS' | 'SGC') {
       return apiCache.getOrFetch(cacheKey, async () => {
         if (isFeatureEnabled('USE_REAL_BGS')) {
           try {
-            return await realCertLookup(certNumber, company);
+            const live = await realCertLookup(certNumber, company);
+            return { ...live, source: 'live' };
           } catch (err) {
             logger.warn(`[${company}] Real API failed, falling back to mock`, err);
             return mockBGSCertLookup(certNumber, company);
