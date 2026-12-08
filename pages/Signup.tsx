@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { trackQuerySlug } from '../lib/reach/trackSlug';
 import { useAuth } from '../contexts/AuthContext';
 import { getFriendlyAuthMessage } from '../lib/utils/authErrors';
 import { getPasswordChecks, passwordRuleError, validateAuthUsername } from '../lib/authCredentials';
@@ -15,6 +16,8 @@ import {
 } from 'lucide-react';
 
 const Signup: React.FC = () => {
+    const [params] = useSearchParams();
+    const trackSlug = trackQuerySlug(params.get('track'));
     const [username, setUsername] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -154,6 +157,12 @@ const Signup: React.FC = () => {
                         <h2 className="font-bebas text-3xl tracking-wide text-white">CREATE ACCOUNT</h2>
                         <div className="h-1 w-12 bg-brand-lime mt-2"></div>
                     </div>
+
+                    {trackSlug && (
+                        <p className="mb-6 text-sm leading-relaxed text-slate-300" role="status">
+                            Track this card in the demo below, or create an account. The price stays a demo estimate.
+                        </p>
+                    )}
 
                     {isDemoMode && (
                         <div className="mb-6 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-4">
