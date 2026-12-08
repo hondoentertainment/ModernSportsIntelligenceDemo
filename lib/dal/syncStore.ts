@@ -112,8 +112,9 @@ class SyncedStore {
       // Per the contract documented above, every value reaching this sink is
       // either non-sensitive (public PSA cert IDs, masked API keys) or
       // user-owned demo data. Audited in scripts/audit-localstorage.mjs.
-      // codeql[js/clear-text-storage-of-sensitive-data]
-      localStorage.setItem(key, JSON.stringify(value));
+      // The exception has to sit on this call. A comment on the line above
+      // does not cover the JSON.stringify span CodeQL reports.
+      localStorage.setItem(key, JSON.stringify(value)); // codeql[js/clear-text-storage-of-sensitive-data]
     } catch {
       // quota exceeded — DAL will handle persistence
     }
