@@ -52,6 +52,7 @@ export const NAV_ITEMS = [
   { id: 'how-we-price', label: 'How We Price', icon: <Scale size={20} />, path: '/how-we-price' },
   { id: 'market-indexes', label: 'Indexes', icon: <LineChart size={20} />, path: '/indexes' },
   { id: 'comps-market-pulse', label: 'Market Pulse', icon: <Activity size={20} />, path: '/market-pulse' },
+  { id: 'card-prices', label: 'Card Prices', icon: <CreditCard size={20} />, path: '/cards' },
   { id: 'visiongrading', label: 'Vision Grading Lab', icon: <ScanEye size={20} />, path: '/grading-vision-engine' },
   { id: 'fractionalvault', label: 'Fractional Vault', icon: <Landmark size={20} />, path: '/fractional-vault' },
   { id: 'provenance', label: 'Provenance Chain', icon: <Link2 size={20} />, path: '/provenance' },

@@ -6,6 +6,7 @@ import PriceTruthMark from '../../components/pricing/PriceTruthMark';
 import HowWePrice from '../../pages/HowWePrice';
 import MarketIndexes from '../../pages/MarketIndexes';
 import CardPriceDetail from '../../pages/CardPriceDetail';
+import { FEATURE_CATALOG } from '../../lib/utils/featureCatalog';
 
 describe('PriceTruthMark', () => {
   it('shows a demo badge, confidence, and the comps behind the mark', async () => {
@@ -41,10 +42,27 @@ describe('pricing pages', () => {
     expect(screen.getByText(/not in the catalog/i)).toBeInTheDocument();
   });
 
-  it('opens the Riley Greene price detail', () => {
+  it('opens the card list, then Riley Greene, and does not publish a route template', () => {
+    const feature = FEATURE_CATALOG.find((row) => row.id === 'card-price-detail');
+    expect(feature?.path).toBe('/cards');
+    expect(feature?.path).not.toContain(':');
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/cards']}>
+        <Routes>
+          <Route path="/cards" element={<CardPriceDetail />} />
+          <Route path="/cards/:cardId" element={<CardPriceDetail />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('heading', { name: /card prices/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /riley greene/i })).toHaveAttribute('href', '/cards/11');
+    unmount();
+
     render(
       <MemoryRouter initialEntries={['/cards/11']}>
         <Routes>
+          <Route path="/cards" element={<CardPriceDetail />} />
           <Route path="/cards/:cardId" element={<CardPriceDetail />} />
         </Routes>
       </MemoryRouter>,

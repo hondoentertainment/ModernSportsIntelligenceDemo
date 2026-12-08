@@ -98,6 +98,10 @@ test.describe('Release smoke coverage', () => {
         await expect(page.getByRole('heading', { name: /breadth/i })).toBeVisible();
         await expect(page.getByRole('heading', { name: /volume/i })).toBeVisible();
 
+        await page.goto('/#/cards');
+        await expect(page.getByRole('heading', { name: /card prices/i })).toBeVisible();
+        await expect(page.getByRole('link', { name: /riley greene/i })).toBeVisible();
+
         await page.goto('/#/cards/11');
         await expect(page.getByRole('heading', { name: /riley greene/i })).toBeVisible();
         await expect(page.getByRole('status', { name: /demo/i }).first()).toBeVisible();

@@ -20,12 +20,12 @@ MSI's **Bloomberg terminal core** is engineering-complete: consensus ledger acro
 
 ## Pricing trust and indexes — demo tape
 
-Sold comps, the 1–5 confidence score, and the indexes read a seeded `demo_synthetic` tape through `getCardValue(cardId)` in `lib/pricing/getCardValue.ts`. Collection, watchlist, card detail (`/cards/:cardId`), dashboard movers, `/indexes`, and `/market-pulse` call that function. eBay Browse stays active listings only. This is not live Market Movers, Sports Card Investor, or Card Ladder parity.
+Sold comps, the 1–5 confidence score, and the indexes read a seeded `demo_synthetic` tape through `getCardValue(cardId)` in `lib/pricing/getCardValue.ts`. Collection, watchlist, the card list (`/cards`) and a card (`/cards/11`), dashboard movers, `/indexes`, and `/market-pulse` call that function. eBay Browse stays active listings only. This is not live Market Movers, Sports Card Investor, or Card Ladder parity.
 
 | Piece         | Where                                                     | Honest limit                                                                                                                                                                                                                        |
 | ------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Comps adapter | `lib/pricing/soldTape`, `api/pricing/soldComps.ts`        | The demo adapter returns the seeded tape. eBay Marketplace Insights and Card Hedge return `not_configured` and do not call the network.                                                                                             |
-| Price truth   | Collection, watchlist, `/cards/:cardId`, dashboard movers | Confidence uses comp count, recency, dispersion, and grade match. The badge on this tape is Demo, or Demo · stale. Live is not shown.                                                                                               |
+| Price truth   | Collection, watchlist, `/cards`, dashboard movers         | Confidence uses comp count, recency, dispersion, and grade match. The badge on this tape is Demo, or Demo · stale. Live is not shown.                                                                                               |
 | Indexes       | `/indexes`, `/market-pulse`, dashboard portfolio-vs-index | Player, NBA rookies, NFL QBs, vintage baseball, and a custom basket. The portfolio line reuses the local index-beat and equal-share copy, then adds the comps-tape gap. Pokemon stays off because the catalog has no Pokemon sport. |
 
 **What flips live when a comps source is connected (owner, not an engineering PR):**

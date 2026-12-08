@@ -331,6 +331,7 @@ const AppLayout: React.FC<{ isSidebarOpen: boolean, setIsSidebarOpen: React.Disp
                 <Route path="/how-we-price" element={<HowWePrice />} />
                 <Route path="/indexes" element={<MarketIndexes />} />
                 <Route path="/market-pulse" element={<CompsMarketPulse />} />
+                <Route path="/cards" element={<CardPriceDetail />} />
                 <Route path="/cards/:cardId" element={<CardPriceDetail />} />
                 {/* Labs surface — five flag-gated routes kept (see docs/LABS_ARCHIVE.md).
                     Still off unless VITE_FF_ENABLE_BETA_SURFACES is set; dev builds
