@@ -16,7 +16,7 @@ import { TAPE_LABEL_DEMO, TAPE_LABEL_LIVE, isCollectionGap } from './showBuyingD
 export const SHOW_SHOPPING_LIST_DISCLOSURE =
   'Watchlist, started-set holes, and duplicate extras. Set holes use a short demo checklist, not a Beckett registry. Not a dealer inventory and not live Market Movers or Sports Card Investor parity.';
 
-export type ShopLineKind = 'collection-gap' | 'watchlist' | 'set-hole' | 'duplicate-sell' | 'duplicate-trade';
+export type ShopLineKind = 'collection-gap' | 'watchlist' | 'set-hole' | 'duplicate-sell' | 'duplicate-trade' | 'deal-feed';
 export type ShopSide = 'buy' | 'sell';
 
 export interface ShopLine {
@@ -203,6 +203,8 @@ export function shopLineLabel(kind: ShopLineKind): string {
       return 'Set hole';
     case 'duplicate-trade':
       return 'Trade duplicate';
+    case 'deal-feed':
+      return 'Deals feed';
     default:
       return 'Sell duplicate';
   }

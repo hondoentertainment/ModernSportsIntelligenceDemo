@@ -18,6 +18,18 @@ MSI's **Bloomberg terminal core** is engineering-complete: consensus ledger acro
 
 **Still do not claim live Market Movers / SCI Pulse parity** before eBay is live. `npm run ops:check-real-data` is a readiness check for the owner after keys exist. Do not flip `VITE_FF_REAL_*` from an engineering PR.
 
+## Workflow intake, deals, and alerts — shipped (demo tape)
+
+Sports Card Investor and Market Movers still lead on live tape. This pass is the local workflow: get a card in, see a listing under seeded comps, and record an alert that can reach this device. Copy does not claim live Market Movers or Sports Card Investor parity. No `VITE_FF_REAL_*` flip. No email or server push is sent.
+
+| Slice                             | Where                                                                                                                                                                                                    | Honest limit                                                                                                                     |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **Scan and cert intake**          | `/scan-intake`. Camera photo match against a seeded catalog, BarcodeDetector with typed fallback, PSA via the existing adapter, BGS/SGC via the existing grading adapters. One-tap add and a bulk queue. | Mock and demo-catalog results are labeled. The public demo book stays read-only. Not a live vision model.                        |
+| **Deals under comps**             | `/deals`. Ask versus the existing preferred-valuation helper, with player, grade, price, and sport filters. Save pins the row on the card-show shopping list.                                            | Demo listings. eBay Browse is merged only when `USE_REAL_EBAY` is already on. This change does not turn it on.                   |
+| **Alerts that reach this device** | `/alerts` alerts center. Price above/below, percent move, deal found, and graded watchlist. History stays. Browser delivery follows quiet hours and the existing web-push prefs.                         | Server Web Push still needs owner-held VAPID keys.                                                                               |
+| **Weekly digest**                 | Same center. Opt-in HTML preview.                                                                                                                                                                        | Send path is a no-op without `MSI_WEEKLY_DIGEST_WEBHOOK` and an injected transport. Tests do not send mail. Quiet hours hold it. |
+| **Weekly intelligence**           | `/weekly-intelligence`. Portfolio moves, top deals, alerts recorded.                                                                                                                                     | Demo book and seeded deals. Not a live week.                                                                                     |
+
 ## Pricing trust and indexes — demo tape
 
 Sold comps, the 1–5 confidence score, and the indexes read a seeded `demo_synthetic` tape through `getCardValue(cardId)` in `lib/pricing/getCardValue.ts`. Collection, watchlist, the card list (`/cards`) and a card (`/cards/11`), dashboard movers, `/indexes`, and `/market-pulse` call that function. eBay Browse stays active listings only. This is not live Market Movers, Sports Card Investor, or Card Ladder parity.

@@ -102,6 +102,9 @@ const HowWePrice = lazy(() => import('./pages/HowWePrice.tsx'));
 const MarketIndexes = lazy(() => import('./pages/MarketIndexes.tsx'));
 const CompsMarketPulse = lazy(() => import('./pages/CompsMarketPulse.tsx'));
 const CardPriceDetail = lazy(() => import('./pages/CardPriceDetail.tsx'));
+const ScanIntake = lazy(() => import('./pages/ScanIntake.tsx'));
+const DealsFeed = lazy(() => import('./pages/DealsFeed.tsx'));
+const WeeklyIntelligence = lazy(() => import('./pages/WeeklyIntelligence.tsx'));
 
 // Phases 129-138: Competitive differentiators
 
@@ -333,6 +336,9 @@ const AppLayout: React.FC<{ isSidebarOpen: boolean, setIsSidebarOpen: React.Disp
                 <Route path="/market-pulse" element={<CompsMarketPulse />} />
                 <Route path="/cards" element={<CardPriceDetail />} />
                 <Route path="/cards/:cardId" element={<CardPriceDetail />} />
+                <Route path="/scan-intake" element={<ScanIntake />} />
+                <Route path="/deals" element={<DealsFeed />} />
+                <Route path="/weekly-intelligence" element={<WeeklyIntelligence />} />
                 {/* Labs surface — five flag-gated routes kept (see docs/LABS_ARCHIVE.md).
                     Still off unless VITE_FF_ENABLE_BETA_SURFACES is set; dev builds
                     mount them via import.meta.env.DEV. Public demo sessions hide them. */}

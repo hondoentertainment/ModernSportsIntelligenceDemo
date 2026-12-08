@@ -21,6 +21,7 @@ import AlertDeliverySettings from '../components/AlertDeliverySettings';
 
 const CollectorAlertDigest = lazy(() => import('../components/CollectorAlertDigest'));
 const WantSharePanel = lazy(() => import('../components/WantSharePanel'));
+const ReachAlertsCenter = lazy(() => import('../components/ReachAlertsCenter'));
 
 const Alerts: React.FC = () => {
   const {
@@ -118,6 +119,7 @@ const Alerts: React.FC = () => {
           onWatch={draft => { void addTarget(draft); }}
         />
         <WantSharePanel />
+        <ReachAlertsCenter inventory={inventory} targets={targets} />
       </Suspense>
 
       {/* Stats Bar */}
