@@ -51,7 +51,7 @@ function makeProps(card: CardInventory) {
 describe('CardGridItem — DataSourceBadge regression guard', () => {
   it('links a tape card to the sold-comp detail', () => {
     render(<CardGridItem {...makeProps(makeCard({ id: '11', player: 'Riley Greene' }))} />);
-    expect(screen.getByRole('link', { name: /sold-comp detail/i })).toHaveAttribute('href', '#/cards/11');
+    expect(screen.getByRole('link', { name: /sold-comp detail/i })).toHaveAttribute('href', '/cards/11');
   });
 
   it('opens price history from the card body when the handler is wired', async () => {
