@@ -1,7 +1,7 @@
 // Bump when shell/offline behavior changes so clients drop stale caches (see PRODUCTION_READINESS PWA notes).
 importScripts('/web-push-delivery-gate.js');
 
-const CACHE_VERSION = 'msi-v6';
+const CACHE_VERSION = 'msi-v7';
 const STATIC_CACHE = `static-${CACHE_VERSION}`;
 const DYNAMIC_CACHE = `dynamic-${CACHE_VERSION}`;
 const API_CACHE = `api-${CACHE_VERSION}`;
@@ -18,7 +18,8 @@ const STATIC_ASSETS = [
     '/manifest.json',
     '/offline.html',
     '/pwa-192x192.png',
-    '/pwa-512x512.png'
+    '/pwa-512x512.png',
+    '/offline/field-cache.json'
 ];
 
 // Max items in dynamic cache before eviction
@@ -104,6 +105,21 @@ self.addEventListener('fetch', (event) => {
                         );
                     })
                 )
+        );
+        return;
+    }
+
+    // Field snapshot: cache first so collection and show list read offline.
+    if (url.pathname === '/offline/field-cache.json') {
+        event.respondWith(
+            caches.match(event.request).then((cached) => {
+                if (cached) return cached;
+                return fetch(event.request).then((response) => {
+                    const clone = response.clone();
+                    caches.open(STATIC_CACHE).then((cache) => cache.put(event.request, clone));
+                    return response;
+                });
+            })
         );
         return;
     }

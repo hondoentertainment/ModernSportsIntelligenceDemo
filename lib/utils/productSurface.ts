@@ -33,6 +33,7 @@ export const PRIMARY_NAV_IDS = [
   'catalyst-market',
   'api-licensing',
   'card-show-mode',
+  'grading-tracker',
   'local-card-shows',
   'collection-narrative',
   'frontier-lab',

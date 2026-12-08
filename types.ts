@@ -45,7 +45,7 @@ export interface CardInventory {
   isAutographed: boolean;
   condition: string;
   isGraded: boolean;
-  gradingCompany?: 'PSA' | 'BGS' | 'SGC' | 'CSG' | 'HGA' | 'Other';
+  gradingCompany?: 'PSA' | 'BGS' | 'SGC' | 'CGC' | 'CSG' | 'HGA' | 'Other';
   grade?: string;
   /** Grading cert number printed on the slab; enables PSA cert verification. */
   certNumber?: string;

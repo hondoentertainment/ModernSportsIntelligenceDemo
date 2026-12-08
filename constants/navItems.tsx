@@ -80,6 +80,7 @@ export const NAV_ITEMS = [
   // Phases 114-128: Next-Gen
   { id: 'api-licensing', label: 'API & Licensing', icon: <KeyRound size={20} />, path: '/api-licensing' },
   { id: 'card-show-mode', label: 'Card Show Mode', icon: <MapPin size={20} />, path: '/card-show-mode' },
+  { id: 'grading-tracker', label: 'Grading Tracker', icon: <Shield size={20} />, path: '/grading' },
   { id: 'local-card-shows', label: 'Local Shows', icon: <MapPin size={20} />, path: '/local-card-shows' },
   // Phases 129-138: Competitive Differentiators
   // Phases 139-148: Production-Grade Expansion

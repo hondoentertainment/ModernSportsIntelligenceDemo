@@ -1099,3 +1099,7 @@ Do not do these from an engineering PR. Do not commit secrets. Do not set a `VIT
 | PSA population         | `PSA_API_KEY`                                           | `VITE_FF_REAL_PSA` only after a later change actually calls PSA. This PR does not.                                                                         | `GET /api/population/psa?cardId=11&source=psa` is `not_configured` and `configured: false` when the key is missing. With the key set, `configured: true`, status stays `not_configured`, the body says no request was sent, and the key is not in the JSON. `source=demo` returns the demo ladder and does not call the network. |
 
 The screens keep the Demo badge until a non-demo source is wired. `demo_synthetic` does not become Live.
+
+## Wave E — in-the-field collecting (2026-12-08)
+
+Demo-only floor companion on `/card-show-mode`: photograph or cert number, a 1–5 confidence mark from `getCardValue`, an open / target / walk-away ladder, the deals shopping list, and an end-of-show recap. `/grading` tracks PSA, BGS, SGC, and CGC submissions with demo fees, turnaround, and ROI by grade outcome, then writes a returned grade onto the on-device book. Rows stay in the per-user sync store. `supabase/migrations/00014_grading_submissions.sql` is file-only and was not applied. The manifest shortcuts are Scan, Show mode, and Collection. The service worker precaches `/offline/field-cache.json` so the show list and a collection snapshot still read offline. Not a live Market Movers, Card Ladder, or Sports Card Investor feed.
