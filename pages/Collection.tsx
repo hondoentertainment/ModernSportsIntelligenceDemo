@@ -87,6 +87,7 @@ const PortfolioSetGapPanel = lazy(() => import('../components/PortfolioSetGapPan
 const PortfolioSeriesChart = lazy(() => import('../components/PortfolioSeriesChart'));
 const GradingSubmitPanel = lazy(() => import('../components/GradingSubmitPanel'));
 const CollectionCsvPanel = lazy(() => import('../components/CollectionCsvPanel'));
+const OutlookBands = lazy(() => import('../components/decision/OutlookBands'));
 const DeskNext = lazy(() => import('../components/DeskNext'));
 const PriceHistoryModal = lazy(() => import('../components/PriceHistoryModal'));
 
@@ -413,6 +414,11 @@ const Collection: React.FC = () => {
       return matchesSearch && matchesLeague;
     });
   }, [inventory, searchQuery, filterLeague, activeTab, filterReviewOnly, reviewIds]);
+
+  const gridOutlook = useMemo(() => {
+    if (viewMode !== 'grid' || selectedIds.size !== 1) return null;
+    return inventory.find((card) => selectedIds.has(card.id)) ?? null;
+  }, [inventory, selectedIds, viewMode]);
 
   const stats = useMemo(() => {
     const p = computePortfolioStats(inventory, { excludeSold: true });
@@ -823,6 +829,26 @@ const Collection: React.FC = () => {
                 Show bag
               </Link>
             </div>
+
+            {gridOutlook && (
+              <div className="mb-6 rounded-2xl border border-slate-800 bg-brand-charcoal/50 p-4">
+                <Suspense fallback={null}>
+                  <OutlookBands
+                    cardId={gridOutlook.id}
+                    player={gridOutlook.player}
+                    grader={gridOutlook.isGraded ? (gridOutlook.gradingCompany ?? 'Other') : 'RAW'}
+                    grade={gridOutlook.isGraded ? (gridOutlook.grade ?? null) : null}
+                    lastKnown={gridOutlook.currentValue ?? null}
+                  />
+                </Suspense>
+                <a
+                  href={`#/analyst?card=${encodeURIComponent(gridOutlook.id)}`}
+                  className="mt-3 inline-flex min-h-11 items-center text-[10px] font-black uppercase tracking-widest text-brand-lime"
+                >
+                  Ask the analyst about this card
+                </a>
+              </div>
+            )}
 
             {/* Assets Grid */}
             {viewMode === 'grid' ? (

@@ -1,6 +1,7 @@
 import { FEATURED_FEATURE_IDS, SEARCHABLE_FEATURE_IDS } from './productSurface';
 import type { Feature, FeatureStatus, FeatureTier } from './featureTypes';
 import { FEATURE_CATALOG_ROUTE_SUPPLEMENT } from './featureCatalogRouteSupplement';
+import { DECISION_SUPPORT_FEATURES } from '../decision/catalogRows';
 
 export type { Feature, FeatureStatus, FeatureTier } from './featureTypes';
 
@@ -163,6 +164,7 @@ const FEATURE_CATALOG_CORE: Feature[] = [
 export const FEATURE_CATALOG: Feature[] = [
   ...FEATURE_CATALOG_CORE,
   ...FEATURE_CATALOG_ROUTE_SUPPLEMENT,
+  ...DECISION_SUPPORT_FEATURES,
 ];
 
 /** Tier display order and color configuration */
