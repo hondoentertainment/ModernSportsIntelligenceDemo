@@ -14,13 +14,16 @@ import {
   IN_APP_ALERTS_UPDATED_EVENT,
   shouldFireBrowserNotification,
 } from '../utils/alertPreferences';
+import { WANT_DELIVERED_KEY, WANT_NOTIFY_KEY } from './wantDevice';
 
 export const WANT_LIST_KEY = 'msi_want_list_v1';
-export const WANT_NOTIFY_KEY = 'msi_want_notify_opt_in_v1';
+export { WANT_NOTIFY_KEY };
 export const WANT_LIST_DISCLOSURE =
   'Local demo want list. A hit records an in-app alert. Device notifications stay off until you tap to allow them, and nothing is pushed from a server. Not a live Market Movers, Card Ladder, or Sports Card Investor alert.';
 
 const INBOX_LIMIT = 50;
+/** Survives inbox dismissal and the 50-row cap so a match is not notified again. */
+const DELIVERED_LIMIT = 400;
 
 export const wantDraftSchema = z
   .object({
@@ -129,6 +132,10 @@ export function readWantNotifyOptIn(): boolean {
   return store.get<unknown>(WANT_NOTIFY_KEY, false) === true;
 }
 
+function writeWantNotifyOptIn(enabled: boolean): void {
+  store.setLocalOnly(WANT_NOTIFY_KEY, enabled);
+}
+
 /** Call only from a click handler. This is the only place that asks for permission. */
 export async function enableWantNotifications(): Promise<'granted' | 'denied' | 'dismissed' | 'unsupported'> {
   if (typeof Notification === 'undefined' || typeof Notification.requestPermission !== 'function') {
@@ -137,13 +144,13 @@ export async function enableWantNotifications(): Promise<'granted' | 'denied' | 
   }
   const permission = await Notification.requestPermission();
   const granted = permission === 'granted';
-  store.set(WANT_NOTIFY_KEY, granted);
+  writeWantNotifyOptIn(granted);
   if (granted) return 'granted';
   return permission === 'denied' ? 'denied' : 'dismissed';
 }
 
 export function disableWantNotifications(): void {
-  store.set(WANT_NOTIFY_KEY, false);
+  writeWantNotifyOptIn(false);
 }
 
 function dealHit(want: WantItem, deal: BelowCompDeal): WantHit | null {
@@ -208,6 +215,19 @@ export function evaluateWantList(
   return hits;
 }
 
+function readDelivered(): string[] {
+  const raw = store.get<unknown>(WANT_DELIVERED_KEY, []);
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((id): id is string => typeof id === 'string' && id.length > 0);
+}
+
+function rememberDelivered(ids: readonly string[]): void {
+  if (ids.length === 0) return;
+  const seen = new Set(ids);
+  const next = [...ids, ...readDelivered().filter((id) => !seen.has(id))].slice(0, DELIVERED_LIMIT);
+  store.setLocalOnly(WANT_DELIVERED_KEY, next);
+}
+
 function readInbox(): Alert[] {
   const raw = store.get<unknown>(IN_APP_ALERTS_KEY, []);
   if (!Array.isArray(raw)) return [];
@@ -237,10 +257,15 @@ function notifyHit(hit: WantHit): boolean {
 /** Records inbox rows. Notifies only when the user already opted in. */
 export function recordWantHits(hits: readonly WantHit[], now: Date = new Date()): WantHit[] {
   if (hits.length === 0) return [];
+  const delivered = new Set(readDelivered());
   const inbox = readInbox();
   const seen = new Set(inbox.map((row) => row.id));
   const fresh: Alert[] = [];
+  const newlyDelivered: string[] = [];
   for (const hit of hits) {
+    if (delivered.has(hit.id)) continue;
+    delivered.add(hit.id);
+    newlyDelivered.push(hit.id);
     if (!seen.has(hit.id)) {
       seen.add(hit.id);
       fresh.push({
@@ -255,9 +280,10 @@ export function recordWantHits(hits: readonly WantHit[], now: Date = new Date())
         relatedId: hit.wantId,
         metadata: { kind: 'want_list', source: hit.source, sourceId: hit.sourceId },
       });
-      notifyHit(hit);
     }
+    notifyHit(hit);
   }
+  rememberDelivered(newlyDelivered);
   if (fresh.length > 0) {
     store.set(IN_APP_ALERTS_KEY, [...fresh, ...inbox].slice(0, INBOX_LIMIT));
     publishInbox();

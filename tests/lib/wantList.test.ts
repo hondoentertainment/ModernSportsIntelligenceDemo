@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { LocalStorageAdapter } from '../../lib/dal/LocalStorageAdapter';
 import { IN_APP_ALERTS_KEY, setAlertPreferences } from '../../lib/utils/alertPreferences';
 import { store } from '../../lib/dal/syncStore';
+import { WANT_DELIVERED_KEY, WANT_NOTIFY_KEY, pinWantDeviceKeys } from '../../lib/alerts/wantDevice';
 import {
   WANT_LIST_KEY,
   addWant,
@@ -16,8 +18,11 @@ const NOW = Date.parse('2026-12-01T00:00:00.000Z');
 
 describe('want list alerts', () => {
   beforeEach(() => {
+    pinWantDeviceKeys();
     store.set(IN_APP_ALERTS_KEY, []);
     store.set(WANT_LIST_KEY, []);
+    store.setLocalOnly(WANT_NOTIFY_KEY, false);
+    store.setLocalOnly(WANT_DELIVERED_KEY, []);
     setAlertPreferences({
       quietHoursEnabled: false,
       browserNotificationsEnabled: true,
@@ -70,6 +75,17 @@ describe('want list alerts', () => {
 
     store.set(IN_APP_ALERTS_KEY, []);
     recordWantHits(evaluateWantList([want], NOW), new Date(NOW));
+    expect(constructed).toHaveLength(0);
+    expect(store.get<Alert[]>(IN_APP_ALERTS_KEY, [])).toHaveLength(0);
+
+    const ohtani = addWant({
+      player: 'Shohei Ohtani',
+      year: null,
+      setName: '',
+      grade: 'PSA 10',
+      maxPrice: 2000,
+    });
+    recordWantHits(evaluateWantList([ohtani], NOW), new Date(NOW));
     expect(constructed.length).toBeGreaterThan(0);
     vi.unstubAllGlobals();
   });
@@ -80,7 +96,7 @@ describe('want list alerts', () => {
       constructed.push(title);
     });
     Object.assign(Notification, { permission: 'granted', requestPermission: vi.fn() });
-    store.set('msi_want_notify_opt_in_v1', true);
+    store.setLocalOnly(WANT_NOTIFY_KEY, true);
     setAlertPreferences({
       quietHoursEnabled: true,
       quietHoursStart: '00:00',
@@ -92,5 +108,24 @@ describe('want list alerts', () => {
     expect(store.get<Alert[]>(IN_APP_ALERTS_KEY, []).length).toBeGreaterThan(0);
     expect(constructed).toHaveLength(0);
     vi.unstubAllGlobals();
+  });
+
+  it('does not let an account copy of the opt-in replace this device', async () => {
+    store.setLocalOnly(WANT_NOTIFY_KEY, false);
+    const adapter = {
+      get: vi.fn(async (key: string) => (key === WANT_NOTIFY_KEY ? true : null)),
+      set: vi.fn(async () => undefined),
+      remove: vi.fn(async () => undefined),
+      keys: vi.fn(async () => [WANT_NOTIFY_KEY]),
+    };
+    store.clear();
+    pinWantDeviceKeys();
+    store.setAdapter(adapter);
+    await store.hydrate();
+    expect(readWantNotifyOptIn()).toBe(false);
+    expect(adapter.get).not.toHaveBeenCalled();
+    store.setAdapter(new LocalStorageAdapter(''));
+    store.clear();
+    pinWantDeviceKeys();
   });
 });

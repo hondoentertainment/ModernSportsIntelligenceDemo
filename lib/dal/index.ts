@@ -23,6 +23,7 @@ import { setAdapter } from './StorageAdapter';
 import { LocalStorageAdapter } from './LocalStorageAdapter';
 import { SupabaseStorageAdapter } from './SupabaseStorageAdapter';
 import { store } from './syncStore';
+import { pinWantDeviceKeys } from '../alerts/wantDevice';
 import { isDemoMode } from '../supabase';
 import { DEMO_USER_ID, isActiveDemoSession } from '../demoSession';
 import { logger } from '../logger';
@@ -48,6 +49,9 @@ export function initDAL(userId: string | null): void {
   lastDalInitKey = key;
 
   store.clear();
+  // clear() drops the cache, not the device-only set. Pin again so a cloud
+  // copy of the want-list opt-in cannot land on this browser.
+  pinWantDeviceKeys();
 
   if (remote && userId) {
     const adapter = new SupabaseStorageAdapter(userId);
