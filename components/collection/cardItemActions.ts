@@ -9,6 +9,7 @@ import {
   FileText,
   GitCompare,
   LineChart,
+  MessageSquare,
   Package,
   Search,
   Sparkles,
@@ -67,6 +68,7 @@ export type CardItemActionId =
   | 'anomaly'
   | 'instantBuy'
   | 'dossier'
+  | 'askAnalyst'
   | 'compare'
   | 'ebay';
 
@@ -271,6 +273,15 @@ export function getCardItemActions(
       onClick: () => handlers.onOpenDossier?.(card),
       tone: 'default',
       iconClassName: 'text-cyan-300',
+    },
+    {
+      id: 'askAnalyst',
+      label: 'Ask the analyst',
+      icon: MessageSquare,
+      surfaces: ['body', 'list'],
+      href: `#/analyst?card=${encodeURIComponent(card.id)}`,
+      tone: 'default',
+      iconClassName: 'text-brand-lime',
     },
     {
       id: 'compare',

@@ -33,6 +33,8 @@ import {
   Shield,
   Play,
   Zap,
+  MessageSquare,
+  Tag,
 } from 'lucide-react';
 
 export const NAV_ITEMS = [
@@ -59,6 +61,8 @@ export const NAV_ITEMS = [
   { id: 'scan-intake', label: 'Scan Intake', icon: <Camera size={20} />, path: '/scan-intake' },
   { id: 'deals-feed', label: 'Deals Feed', icon: <BadgePercent size={20} />, path: '/deals' },
   { id: 'weekly-intelligence', label: 'Weekly Intelligence', icon: <Newspaper size={20} />, path: '/weekly-intelligence' },
+  { id: 'ask-the-analyst', label: 'Ask the Analyst', icon: <MessageSquare size={20} />, path: '/analyst' },
+  { id: 'sell-side-desk', label: 'Sell Desk', icon: <Tag size={20} />, path: '/sell' },
   { id: 'visiongrading', label: 'Vision Grading Lab', icon: <ScanEye size={20} />, path: '/grading-vision-engine' },
   { id: 'fractionalvault', label: 'Fractional Vault', icon: <Landmark size={20} />, path: '/fractional-vault' },
   { id: 'provenance', label: 'Provenance Chain', icon: <Link2 size={20} />, path: '/provenance' },

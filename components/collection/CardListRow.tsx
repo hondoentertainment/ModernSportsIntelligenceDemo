@@ -17,6 +17,7 @@ import { getCardSparkline } from '../../lib/analytics/priceHistory';
 import CardItemActionIcons from './CardItemActionIcons';
 import { CardItemActionHandlers } from './cardItemActions';
 import BreakEvenStrip from '../BreakEvenStrip';
+import OutlookBands from '../decision/OutlookBands';
 
 export interface CardListRowProps extends CardItemActionHandlers {
   card: CardInventory;
@@ -100,6 +101,16 @@ const CardListRow: React.FC<CardListRowProps> = React.memo(({
           title={truthChips.title}
         />
         <CompsUsedPanel compact view={compsUsedForPreferred(preferred, card.salesData)} />
+        <div className="mt-2 text-left">
+          <OutlookBands
+            cardId={card.id}
+            player={card.player}
+            grader={card.isGraded ? (card.gradingCompany ?? 'Other') : 'RAW'}
+            grade={card.isGraded ? (card.grade ?? null) : null}
+            lastKnown={card.currentValue ?? null}
+            compact
+          />
+        </div>
         <PriceTruthMark
           cardId={card.id}
           player={card.player}
