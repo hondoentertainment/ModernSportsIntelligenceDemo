@@ -87,12 +87,11 @@ export default function MarketBriefPage() {
 
         <section className="mt-8">
           <h2 className="text-lg font-semibold text-white">Hot list</h2>
-          {brief.hotList.length === 0 ? (
-            <p className="mt-3 text-sm text-slate-300">{brief.hotListNote}</p>
-          ) : (
+          <p className="mt-3 text-sm text-slate-300">{brief.hotListNote}</p>
+          {brief.hotList.length === 0 ? null : (
             <ul className="mt-3 space-y-2">
               {brief.hotList.map((row) => (
-                <li key={row.name} className="text-sm text-slate-300">
+                <li key={`${row.stance}-${row.name}`} className="text-sm text-slate-300">
                   {row.name} · {row.stance} · {row.note}
                 </li>
               ))}

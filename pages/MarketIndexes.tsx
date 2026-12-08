@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import IndexChart from '../components/pricing/IndexChart';
 import {
   indexSeries,
@@ -11,12 +11,15 @@ import {
 import { DEMO_COMPS_DISCLOSURE } from '../lib/pricing/soldTape/schema';
 import { DEMO_SOLD_COMPS } from '../lib/pricing/soldTape/universe';
 
+const RatioDesk = lazy(() => import('../components/pricing/RatioDesk'));
+
 const AS_OF = Date.now();
 
 export default function MarketIndexes() {
   const categories = useMemo(() => listCategoryIndexes(AS_OF), []);
   const players = useMemo(() => listPlayerIndexes(AS_OF), []);
   const cards = useMemo(() => tapeCards(), []);
+  const [tab, setTab] = useState<'tape' | 'ratios'>('tape');
   const [player, setPlayer] = useState(players[0]?.player ?? '');
   const [basket, setBasket] = useState<string[]>(() => readCustomBasket());
   const selected = players.find((row) => row.player === player) ?? players[0];
@@ -34,6 +37,36 @@ export default function MarketIndexes() {
         </p>
       </header>
 
+      <div role="tablist" aria-label="Index desk" className="flex gap-2">
+        {(
+          [
+            ['tape', 'Tape indexes'],
+            ['ratios', 'Ratio desk'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className={`inline-flex min-h-[44px] items-center rounded-xl border px-4 text-sm font-bold ${
+              tab === id ? 'border-brand-lime bg-brand-lime/10 text-brand-lime' : 'border-slate-800 text-slate-300'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'ratios' ? (
+        <Suspense fallback={<p className="text-sm text-slate-400">Loading the ratio desk…</p>}>
+          <RatioDesk nowMs={AS_OF} />
+        </Suspense>
+      ) : null}
+
+      {tab === 'tape' ? (
+      <>
       <section className="grid gap-4 md:grid-cols-2">
         {categories.map((category) => (
           <section key={category.id} className="space-y-3 rounded-2xl border border-slate-800 bg-brand-charcoal/60 p-5">
@@ -100,6 +133,8 @@ export default function MarketIndexes() {
         </ul>
         <IndexChart points={basketSeries} label="Custom basket" />
       </section>
+      </>
+      ) : null}
     </article>
   );
 }

@@ -62,11 +62,33 @@ test.describe('Scan intake, deals, and weekly intelligence', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'Shohei Ohtani' })).toBeVisible();
   });
 
+  test('compares two scan candidates and falls back to catalog search', async ({ page }) => {
+    await page.goto('/#/scan-intake');
+    await page.getByRole('button', { name: 'Match a demo frame' }).click();
+    const candidates = page.getByRole('list', { name: 'Catalog candidates' });
+    await expect(candidates).toBeVisible();
+    await expect(candidates).toContainText(/%/);
+    await candidates.getByRole('button', { name: 'Compare' }).nth(0).click();
+    await candidates.getByRole('button', { name: 'Compare' }).nth(1).click();
+    await expect(page.getByRole('region', { name: 'Candidate compare' })).toBeVisible();
+    await page.getByLabel('Manual catalog search').fill('Ohtani');
+    const search = page.getByRole('list', { name: 'Manual search results' });
+    await expect(search).toContainText('Shohei Ohtani');
+    await expect(search).toContainText('Base');
+    await search.getByRole('button').first().click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Shohei Ohtani' })).toBeVisible();
+  });
+
   test('filters the deals feed and opens the weekly report', async ({ page }) => {
     await page.goto('/#/deals');
     await expect(page.getByRole('heading', { name: /deals/i })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(/not a live marketplace/i).first()).toBeVisible();
     await expect(page.getByText(/flag is off/i)).toBeVisible();
+    await expect(page.getByTestId('low-confidence').first()).toBeVisible();
+    await expect(page.getByText(/price truth/i).first()).toBeVisible();
+    await page.getByRole('textbox', { name: 'Min price' }).fill('2000');
+    await expect(page.getByRole('heading', { level: 2, name: 'Patrick Mahomes' })).toBeVisible();
+    await page.getByRole('textbox', { name: 'Min price' }).fill('');
     await page.getByRole('textbox', { name: 'Player', exact: true }).fill('Tatum');
     await expect(page.getByRole('heading', { level: 2, name: 'Jayson Tatum' })).toBeVisible();
     await page.getByRole('button', { name: 'Save to watchlist' }).click();
@@ -76,6 +98,11 @@ test.describe('Scan intake, deals, and weekly intelligence', () => {
     await expect(page.getByRole('heading', { name: /weekly/i })).toBeVisible();
     await expect(page.getByText(/not a live week/i)).toBeVisible();
     await expect(page.getByRole('region', { name: 'Top deals' })).toContainText(/% under comps/i);
+    await expect(page.getByRole('region', { name: 'Top deals' })).toContainText(/confidence/i);
+    await expect(page.getByRole('button', { name: 'Print weekly report' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Export weekly CSV' })).toBeVisible();
+    await expect(page.getByTestId('demo-hot-list')).toBeVisible();
+    await expect(page.getByText(/not the Sports Card Investor Hot List/i)).toBeVisible();
 
     await page.goto('/#/alerts');
     const center = page.getByRole('region', { name: 'Alerts center' });

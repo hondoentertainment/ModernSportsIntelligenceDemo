@@ -48,6 +48,21 @@ export default function HowWePrice() {
       </section>
 
       <section className="space-y-2 rounded-2xl border border-slate-800 bg-brand-charcoal/60 p-5">
+        <h2 className="text-lg font-semibold text-white">Comp review</h2>
+        <p className="text-sm leading-relaxed text-slate-300">
+          On a card, each kept sale and each dropped outlier shows its venue and sale type. A dropped outlier also
+          shows why it was dropped: the price sits outside the Tukey fence. You can mark a sale wrong card, wrong
+          parallel, or wrong grade. That choice stays in this browser and is not saved to the account.{' '}
+          <span className="font-mono text-slate-100">getCardValue</span>{' '}
+          leaves the sale out and recalculates the mark from what remains. The seeded tape, the indexes, and anyone
+          else&apos;s price stay as they were. If fewer than {MIN_COMPS_TO_TRIM} sales remain, the fence does not run.
+        </p>
+        <p className="text-sm leading-relaxed text-slate-400">
+          This review is a demo on the seeded tape. It is not a live Sports Card Investor, Market Movers, or Card Ladder correction.
+        </p>
+      </section>
+
+      <section className="space-y-2 rounded-2xl border border-slate-800 bg-brand-charcoal/60 p-5">
         <h2 className="text-lg font-semibold text-white">Thin cards</h2>
         <p className="text-sm leading-relaxed text-slate-300">
           A card with fewer than two kept sales uses its last known price, scaled by the equal-weight move of that

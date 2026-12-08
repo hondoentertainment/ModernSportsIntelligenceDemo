@@ -58,7 +58,8 @@ describe('market brief page', () => {
     expect(screen.getByRole('status').textContent?.toLowerCase()).toContain('demo');
     expect(screen.getAllByText(/nba rookies/i).length).toBeGreaterThan(0);
     expect(screen.getByRole('heading', { name: /movers up/i })).toBeInTheDocument();
-    expect(screen.getAllByText(/no hot list is on this demo build/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/demo hot and cold calls/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Buy|Watch|Sell/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/this preview is not sent/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/no message is sent/i)).toBeInTheDocument();
     expect(document.title.toLowerCase()).toContain('demo');

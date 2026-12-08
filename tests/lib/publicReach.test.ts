@@ -68,8 +68,9 @@ describe('weekly market brief', () => {
     expect(brief.indexes.some((row) => row.id === 'pokemon' && !row.supported)).toBe(true);
     expect(brief.gainers.length).toBeGreaterThan(0);
     expect(brief.losers.length).toBeGreaterThan(0);
-    expect(brief.hotList).toEqual([]);
-    expect(brief.hotListNote.toLowerCase()).toContain('no hot list');
+    expect(brief.hotList.length).toBeGreaterThan(0);
+    expect(brief.hotList.some((row) => row.stance === 'Buy' || row.stance === 'Watch' || row.stance === 'Sell')).toBe(true);
+    expect(brief.hotListNote.toLowerCase()).toContain('demo hot');
     expect(brief.disclosure.toLowerCase()).not.toContain('parity');
     const withRow = buildMarketBrief(PUBLIC_REACH_AS_OF_MS, [{ name: 'Sample', stance: 'Watch', note: 'Demo row' }]);
     expect(withRow.hotList).toEqual([{ name: 'Sample', stance: 'Watch', note: 'Demo row' }]);

@@ -1,9 +1,10 @@
 /**
  * Weekly market brief from demo indexes and movers.
- * A hot list is included only when the caller passes rows. This build has none.
+ * Indexes, movers, and the demo hot list from `lib/reports/hotList.ts`.
  */
 import { compsMarketPulse, listCategoryIndexes, listPlayerIndexes } from '../pricing/soldTape/indexes';
 import { DEMO_COMPS_DISCLOSURE } from '../pricing/soldTape/schema';
+import { buildHotList } from '../reports/hotList';
 import { PUBLIC_REACH_AS_OF_MS } from './constants';
 import { publicCardById } from './publicCards';
 
@@ -74,9 +75,23 @@ function moverSlug(cardId: string, nowMs: number): string | null {
 }
 
 const EMPTY_HOT_LIST_NOTE =
-  'No hot list is on this demo build. This brief does not invent buy, watch, or sell calls.';
+  'No hot list rows on this demo clock. This brief does not invent buy, watch, or sell calls.';
 
-export function buildMarketBrief(nowMs: number = PUBLIC_REACH_AS_OF_MS, hotList: readonly BriefHotRow[] = []): MarketBrief {
+const DEMO_HOT_LIST_NOTE =
+  'Demo hot and cold calls from the seeded tape. Not a live hot list.';
+
+/** Rows from the demo hot list now on main. Pass an array to replace them in tests. */
+export function demoHotListRows(nowMs: number = PUBLIC_REACH_AS_OF_MS): BriefHotRow[] {
+  const report = buildHotList(nowMs);
+  return [...report.hot, ...report.cold].map((row) => ({
+    name: `${row.year} ${row.player}`,
+    stance: row.call,
+    note: row.reasons[0] ?? 'Demo tape call.',
+  }));
+}
+
+export function buildMarketBrief(nowMs: number = PUBLIC_REACH_AS_OF_MS, hotList?: readonly BriefHotRow[]): MarketBrief {
+  const rows = hotList ?? demoHotListRows(nowMs);
   const indexes = listCategoryIndexes(nowMs).map((row) => ({
     id: row.id,
     name: row.name,
@@ -112,8 +127,8 @@ export function buildMarketBrief(nowMs: number = PUBLIC_REACH_AS_OF_MS, hotList:
       dollars: pulse.volume.dollars,
       windowDays: pulse.volume.windowDays,
     },
-    hotList: hotList.map((row) => ({ name: row.name, stance: row.stance, note: row.note })),
-    hotListNote: hotList.length > 0 ? 'Caller-supplied rows. Still demo tape, not a live list.' : EMPTY_HOT_LIST_NOTE,
+    hotList: rows.map((row) => ({ name: row.name, stance: row.stance, note: row.note })),
+    hotListNote: rows.length > 0 ? DEMO_HOT_LIST_NOTE : EMPTY_HOT_LIST_NOTE,
     disclosure: `Indexes and movers are calculated from the seeded demo tape. This preview is not emailed. ${DEMO_COMPS_DISCLOSURE}`,
   };
 }

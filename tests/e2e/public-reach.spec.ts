@@ -37,7 +37,8 @@ test.describe('Public reach', () => {
     await expect(page.getByRole('heading', { name: /^indexes$/i })).toBeVisible();
     await expect(page.getByText(/nba rookies/i).first()).toBeVisible();
     await expect(page.getByRole('heading', { name: /movers up/i })).toBeVisible();
-    await expect(page.getByText(/no hot list is on this demo build/i).first()).toBeVisible();
+    await expect(page.getByText(/demo hot and cold calls/i).first()).toBeVisible();
+    await expect(page.getByText(/Buy|Watch|Sell/).first()).toBeVisible();
     await expect(page.getByRole('heading', { name: /email preview/i })).toBeVisible();
     await expect(page.getByText(/this preview is not sent/i).first()).toBeVisible();
     await expect(page.getByRole('status').first()).toContainText(/demo/i);
