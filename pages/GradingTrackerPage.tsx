@@ -36,9 +36,10 @@ function roiLabel(roi: number | null): string {
 }
 
 const GradingTrackerPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, isDemoMode } = useAuth();
   const userId = user?.id || DEMO_USER_ID;
-  const { inventory, updateCard, initializeFullInventory } = useSupabaseInventory();
+  const { inventory, updateCard, initializeFullInventory, loading } = useSupabaseInventory();
+  const demoBook = !user || user.id === DEMO_USER_ID || isDemoMode;
   const logFormRef = useRef<HTMLFormElement>(null);
   const [rows, setRows] = useState<GradingSubmission[]>(() => readGradingSubmissions(userId));
   const [openId, setOpenId] = useState<string | null>(null);
@@ -57,8 +58,9 @@ const GradingTrackerPage: React.FC = () => {
   }, [userId]);
 
   useEffect(() => {
+    if (loading || inventory.length > 0 || !demoBook) return;
     void initializeFullInventory();
-  }, [initializeFullInventory]);
+  }, [loading, inventory.length, demoBook, initializeFullInventory]);
 
   const ladders = useMemo(
     () =>
@@ -103,6 +105,7 @@ const GradingTrackerPage: React.FC = () => {
     setPlayer('');
     setDetail('');
     setDeclared('25');
+    setCardId('');
     setNote(`Logged ${row.player} to ${row.company} ${row.serviceLevel}.`);
   }
 
@@ -113,14 +116,20 @@ const GradingTrackerPage: React.FC = () => {
       setNote('Pick a demo grade outcome.');
       return;
     }
-    persist(next);
     const match = row.cardId ? inventory.find((card) => card.id === row.cardId) : undefined;
     if (match) {
-      await updateCard(match.id, collectionGradePatch(row.company, grade, cert));
-      setNote(`Returned ${row.player} at ${grade}. The book grade is updated on this device.`);
-    } else {
-      setNote(`Returned ${row.player} at ${grade}. This copy is not in the on-device book.`);
+      const saved = await updateCard(match.id, collectionGradePatch(row.company, grade, cert));
+      if (!saved) {
+        setNote(`The book did not take the ${grade} for ${row.player}. The return is still open.`);
+        return;
+      }
     }
+    persist(next);
+    setNote(
+      match
+        ? `Returned ${row.player} at ${grade}. The book grade is updated on this device.`
+        : `Returned ${row.player} at ${grade}. This copy is not in the on-device book.`,
+    );
     setOpenId(null);
     setCert('');
   }

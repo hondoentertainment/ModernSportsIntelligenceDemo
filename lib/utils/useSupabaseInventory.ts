@@ -273,19 +273,20 @@ export function useSupabaseInventory() {
         return true;
     }, [rejectDemoWrite, runCloudMutation, userId]);
 
-    const updateCard = useCallback(async (id: string, updates: Partial<CardInventory>) => {
-        if (rejectDemoWrite()) return;
+    const updateCard = useCallback(async (id: string, updates: Partial<CardInventory>): Promise<boolean> => {
+        if (rejectDemoWrite()) return false;
         const previousCard = inventory.find(card => card.id === id);
-        if (!previousCard) return;
+        if (!previousCard) return false;
 
         const nextCard = { ...previousCard, ...updates };
         setInventory(prev => prev.map(card => card.id === id ? nextCard : card));
 
-        await runCloudMutation(
+        const saved = await runCloudMutation(
             () => upsertCard(nextCard, userId!),
             () => setInventory(prev => prev.map(card => card.id === id ? previousCard : card)),
             'Failed to update card in cloud. Local change has been rolled back.',
         );
+        if (!saved) return false;
 
         await logAuditEvent({
             userId: userId || undefined,
@@ -295,6 +296,7 @@ export function useSupabaseInventory() {
             entityId: id,
             metadata: { changedKeys: Object.keys(updates) },
         });
+        return true;
     }, [inventory, rejectDemoWrite, runCloudMutation, userId]);
 
     const removeCard = useCallback(async (id: string) => {
