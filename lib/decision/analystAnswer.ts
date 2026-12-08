@@ -213,10 +213,15 @@ export function buildCannedAnalystAnswer(input: AnalystInput): AnalystAnswer {
   const nowMs = input.nowMs ?? Date.now();
   const byId = input.cardId ? listTapeCards().find((card) => card.cardId === input.cardId) : undefined;
   const asked = askedGrade(question);
-  const player = byId?.player ?? (question ? matchPlayerName(question) : null);
+  const named = question ? matchPlayerName(question) : null;
+  const namedSomeoneElse = Boolean(named && named !== byId?.player);
+  const player = namedSomeoneElse ? named : (byId?.player ?? named);
   if (!player) return emptyAnswer(question);
 
-  const picked = byId ? { card: byId, gradeNote: null as string | null } : selectTapeCard(player, asked);
+  const picked =
+    !namedSomeoneElse && byId
+      ? { card: byId, gradeNote: null as string | null }
+      : selectTapeCard(player, asked);
   if (!picked) return emptyAnswer(question);
   const card = picked.card;
   const priced = getCardValue(card.cardId, {

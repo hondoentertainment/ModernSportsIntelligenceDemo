@@ -180,7 +180,7 @@ export function cardOutlook(
   const span =
     oldest && newest ? tapeSpanDays(oldest.soldAt, newest.soldAt) : DEFAULT_SPAN_DAYS;
   const trend =
-    oldest && newest && oldest.price > 0
+    oldest && newest && oldest !== newest && oldest.price > 0
       ? newest.price / oldest.price - 1
       : (priced.playerIndexMove ?? 0);
   const dispersion = priced.signals.dispersion;

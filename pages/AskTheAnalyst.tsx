@@ -19,7 +19,7 @@ const AskTheAnalyst: React.FC = () => {
   const cardFromRoute = params.get('card');
   const [draft, setDraft] = useState(cardFromRoute ? '' : ANALYST_EXAMPLES[0]);
   const [asked, setAsked] = useState(cardFromRoute ? '' : ANALYST_EXAMPLES[0]);
-  const [cardId, setCardId] = useState<string | null>(cardFromRoute);
+  const cardId = cardFromRoute;
   const [nowMs, setNowMs] = useState(() => Date.now());
   const canned = useMemo(
     () => buildCannedAnalystAnswer({ question: asked, cardId, nowMs }),
@@ -63,7 +63,6 @@ const AskTheAnalyst: React.FC = () => {
   function submit(question: string) {
     setDraft(question);
     setAsked(question);
-    setCardId(null);
     setNowMs(Date.now());
   }
 

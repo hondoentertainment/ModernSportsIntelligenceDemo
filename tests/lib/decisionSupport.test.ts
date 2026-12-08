@@ -124,7 +124,8 @@ describe('outlook bands', () => {
     );
     expect(flat[0]?.mid).toBeGreaterThan(0);
     const thin = cardOutlook('idx-thin', { nowMs: NOW });
-    expect(thin.bands.length === 0 || thin.bands.length === 2).toBe(true);
+    expect(thin.mark).toBeGreaterThan(0);
+    expect(thin.bands[0]?.mid).toBeGreaterThan(thin.mark ?? 0);
     expect(cardOutlook('not-a-card', { player: 'Ghost', nowMs: NOW }).label).toBe('Ghost');
   });
 });
@@ -186,6 +187,12 @@ describe('ask the analyst', () => {
     expect(matchPlayerName('jrod lately')).toBe('Julio Rodriguez');
     expect(matchPlayerName('hello 10')).toBeNull();
     expect(buildCannedAnalystAnswer({ question: '', cardId: '11', nowMs: NOW }).player).toBe('Riley Greene');
+    expect(buildCannedAnalystAnswer({ question: 'Should I sell this card?', cardId: '11', nowMs: NOW }).player).toBe(
+      'Riley Greene',
+    );
+    expect(
+      buildCannedAnalystAnswer({ question: 'Should I sell my Wemby PSA 10?', cardId: '11', nowMs: NOW }).player,
+    ).toBe('Victor Wembanyama');
     const mismatch = buildCannedAnalystAnswer({
       question: 'Should I sell my Wemby PSA 9?',
       nowMs: NOW,
