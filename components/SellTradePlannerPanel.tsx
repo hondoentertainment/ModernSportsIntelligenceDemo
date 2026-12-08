@@ -165,6 +165,9 @@ const SellTradePlannerPanel: React.FC<Props> = ({ inventory }) => {
         <ArrowLeftRight size={16} className="mt-0.5 shrink-0 text-sky-300" aria-hidden />
         <div className="min-w-0">
           <h3 className="text-sm font-semibold text-white">Sell and trade-in planner</h3>
+          <Link to="/sell" className="text-[10px] font-black uppercase tracking-widest text-brand-lime">
+            List price and fees
+          </Link>
           <p className="text-[10px] font-black uppercase tracking-widest text-brand-muted">
             Duplicates · losers · net of fees · {plan.method}
           </p>

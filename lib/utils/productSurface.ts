@@ -20,6 +20,8 @@ export const PRIMARY_NAV_IDS = [
   'scan-intake',
   'deals-feed',
   'weekly-intelligence',
+  'ask-the-analyst',
+  'sell-side-desk',
   'warroom',
   'guilds',
   'leaderboard',
@@ -121,6 +123,8 @@ export const SEARCHABLE_FEATURE_IDS = [
   'market-indexes',
   'comps-market-pulse',
   'card-price-detail',
+  'ask-the-analyst',
+  'sell-side-desk',
 ] as const;
 
 export const COMMAND_ROUTES = [
@@ -271,5 +275,19 @@ export const COMMAND_ROUTES = [
     description: 'Demo recap of portfolio moves, deals, and alerts',
     path: '/weekly-intelligence',
     keywords: ['weekly', 'recap', 'report', 'digest'],
+  },
+  {
+    id: 'nav-ask-the-analyst',
+    label: 'Go to Ask the Analyst',
+    description: 'Demo answers that cite comps, confidence, index, pop, and liquidity',
+    path: '/analyst',
+    keywords: ['analyst', 'sell', 'comps', 'outlook'],
+  },
+  {
+    id: 'nav-sell-desk',
+    label: 'Go to Sell Desk',
+    description: 'Demo list price, floor, venue fees, and copy-ready listing text',
+    path: '/sell',
+    keywords: ['sell', 'list', 'fees', 'listing'],
   },
 ] as const;

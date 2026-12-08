@@ -75,6 +75,7 @@ describe('getCardItemActions', () => {
       'priceHistory',
       'consignment',
       'dossier',
+      'askAnalyst',
       'compare',
       'ebay',
     ]);
