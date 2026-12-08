@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   MapPin,
   Wifi,
@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Activity,
 } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 import { preferRealCompsWhenConfigured, isFeatureEnabled } from '../lib/featureFlags';
 import {
   getUpcomingShows,
@@ -29,6 +30,7 @@ import {
   type ShowChecklist,
 } from '../lib/utils/cardShowModeService.ts';
 import { useSupabaseInventory } from '../lib/utils/useSupabaseInventory';
+import FieldCompanionPanel from '../components/shows/FieldCompanionPanel';
 import ShowBagPanel from '../components/ShowBagPanel';
 import {
   BarChart,
@@ -41,7 +43,9 @@ import {
 } from 'recharts';
 
 const CardShowModePage: React.FC = () => {
+  const { user } = useAuth();
   const { inventory, targets } = useSupabaseInventory();
+  const [searchParams] = useSearchParams();
   const [shows, setShows] = useState<CardShow[]>([]);
   const [haul, setHaul] = useState<ShowHaul | null>(null);
   const [deals, setDeals] = useState<ShowDeal[]>([]);
@@ -102,7 +106,7 @@ const CardShowModePage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-36 md:pb-6">
       {/* Page Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -130,6 +134,14 @@ const CardShowModePage: React.FC = () => {
         </div>
       </div>
 
+      <FieldCompanionPanel
+        inventory={inventory}
+        targets={targets}
+        userId={user?.id}
+        cameraFirst={searchParams.get('camera') === '1'}
+      />
+
+      <div className="hidden space-y-6 md:block">
       <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3">
         <p className="text-[10px] font-black uppercase tracking-widest text-emerald-300 mb-2">Floor loop</p>
         <div className="flex flex-wrap gap-2">
@@ -384,6 +396,7 @@ const CardShowModePage: React.FC = () => {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 };

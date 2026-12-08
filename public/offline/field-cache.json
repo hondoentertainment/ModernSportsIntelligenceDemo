@@ -1,0 +1,17 @@
+{
+  "kind": "msi-field-cache",
+  "disclosure": "Demo snapshot saved on this device for offline read. Not a live show calendar and not a live collection feed.",
+  "collection": [
+    { "id": "11", "player": "Riley Greene", "year": 2019, "set": "Silver /499", "grade": "PSA 9" },
+    { "id": "5", "player": "Julio Rodriguez", "year": 2019, "set": "Paper", "grade": "Raw" }
+  ],
+  "shows": [
+    { "id": "nyc-monthly", "name": "NYC Monthly Card Meetup", "city": "New York", "state": "NY" },
+    {
+      "id": "nscc-atlantic-city",
+      "name": "National Sports Collectors Convention",
+      "city": "Atlantic City",
+      "state": "NJ"
+    }
+  ]
+}

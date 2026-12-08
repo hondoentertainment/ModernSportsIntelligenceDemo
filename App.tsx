@@ -97,6 +97,7 @@ const CollectorAuditDossier = lazy(() => import('./pages/CollectorAuditDossier.t
 // Phases 114-128: Next-gen features
 const ApiLicensing = lazy(() => import('./pages/ApiLicensing.tsx'));
 const CardShowModePage = lazy(() => import('./pages/CardShowModePage.tsx'));
+const GradingTrackerPage = lazy(() => import('./pages/GradingTrackerPage.tsx'));
 const LocalCardShows = lazy(() => import('./pages/LocalCardShows.tsx'));
 const HowWePrice = lazy(() => import('./pages/HowWePrice.tsx'));
 const MarketIndexes = lazy(() => import('./pages/MarketIndexes.tsx'));
@@ -330,6 +331,7 @@ const AppLayout: React.FC<{ isSidebarOpen: boolean, setIsSidebarOpen: React.Disp
                 {/* Bloomberg distribution + dealer floor — always-on (not Labs). */}
                 <Route path="/api-licensing" element={<ApiLicensing />} />
                 <Route path="/card-show-mode" element={<CardShowModePage />} />
+                <Route path="/grading" element={<GradingTrackerPage />} />
                 <Route path="/local-card-shows" element={<LocalCardShows />} />
                 <Route path="/how-we-price" element={<HowWePrice />} />
                 <Route path="/indexes" element={<MarketIndexes />} />

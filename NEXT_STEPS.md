@@ -1053,3 +1053,7 @@ upgrade** — `npm ci` will refuse the engine constraint.
 | Labs boundary                 | `lib/productionLaunch.ts`                                                           |
 | Forward roadmap (post Wave-5) | `plans/PRODUCT_ROADMAP_2026Q4.md`                                                   |
 | Feature inventory vs catalog  | `plans/FEATURE_ROADMAP_REVIEW.md`                                                   |
+
+## Wave E — in-the-field collecting (2026-12-08)
+
+Demo-only floor companion on `/card-show-mode`: photograph or cert number, a 1–5 confidence mark from `getCardValue`, an open / target / walk-away ladder, the deals shopping list, and an end-of-show recap. `/grading` tracks PSA, BGS, SGC, and CGC submissions with demo fees, turnaround, and ROI by grade outcome, then writes a returned grade onto the on-device book. Rows stay in the per-user sync store. `supabase/migrations/00014_grading_submissions.sql` is file-only and was not applied. The manifest shortcuts are Scan, Show mode, and Collection. The service worker precaches `/offline/field-cache.json` so the show list and a collection snapshot still read offline. Not a live Market Movers, Card Ladder, or Sports Card Investor feed.
