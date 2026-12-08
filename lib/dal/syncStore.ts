@@ -50,6 +50,9 @@ class SyncedStore {
   /** Keys written programmatically since the last hydration (protect in-flight writes). */
   private writtenSinceHydration: Set<string> = new Set();
 
+  /** Device-only keys. Hydration must not copy them from the account. */
+  private localOnly: Set<string> = new Set();
+
   /** Timer for batched DAL writes */
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -130,6 +133,35 @@ class SyncedStore {
     // Mark for async DAL write-back
     this.dirty.add(key);
     this.scheduleFlush();
+    this.notifyWrite();
+  }
+
+  /**
+   * Write for this browser only. The value is not queued for the account adapter,
+   * and a later hydration will not replace it with a cloud copy.
+   */
+  setLocalOnly<T>(key: string, value: T): void {
+    this.localOnly.add(key);
+    this.dirty.delete(key);
+    this.cache.set(key, value);
+    try {
+      localStorage.setItem(key, encodeStoredRecord(value));
+    } catch {
+      // quota — this key stays out of the account
+    }
+    this.notifyWrite();
+  }
+
+  /** Remove a device-only key without deleting it from the account adapter. */
+  removeLocalOnly(key: string): void {
+    this.localOnly.add(key);
+    this.dirty.delete(key);
+    this.cache.delete(key);
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      // ignore
+    }
     this.notifyWrite();
   }
 
@@ -227,7 +259,7 @@ class SyncedStore {
         keys.map(async (key) => {
           // Skip keys the user wrote after we started hydrating — their pending
           // flush already has the authoritative value.
-          if (this.writtenSinceHydration.has(key)) return;
+          if (this.localOnly.has(key) || this.writtenSinceHydration.has(key)) return;
 
           const value = await this.adapter!.get(key);
           if (value !== null) {

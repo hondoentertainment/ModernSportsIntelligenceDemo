@@ -208,7 +208,15 @@ const SPECS: readonly CardSpec[] = [
   },
 ];
 
-function buildSale(spec: CardSpec, price: number, soldAt: string, saleType: SoldComp['saleType']): SoldComp {
+const VENUES = ['Demo marketplace', 'Demo auction', 'Demo show table'] as const;
+
+function buildSale(
+  spec: CardSpec,
+  price: number,
+  soldAt: string,
+  saleType: SoldComp['saleType'],
+  index: number,
+): SoldComp {
   return soldCompSchema.parse({
     cardId: spec.cardId,
     player: spec.player,
@@ -222,7 +230,7 @@ function buildSale(spec: CardSpec, price: number, soldAt: string, saleType: Sold
     rookie: spec.rookie ?? false,
     price,
     soldAt,
-    venue: 'Demo marketplace',
+    venue: VENUES[index % VENUES.length] ?? VENUES[0],
     saleType,
     source: DEMO_COMP_SOURCE,
   });
@@ -230,9 +238,9 @@ function buildSale(spec: CardSpec, price: number, soldAt: string, saleType: Sold
 
 function buildCard(spec: CardSpec): SoldComp[] {
   const sales = spec.monthly.map((price, index) =>
-    buildSale(spec, price, MONTHS[index] ?? MONTHS[MONTHS.length - 1], SALE_CYCLE[index % SALE_CYCLE.length]),
+    buildSale(spec, price, MONTHS[index] ?? MONTHS[MONTHS.length - 1], SALE_CYCLE[index % SALE_CYCLE.length], index),
   );
-  if (spec.outlier) sales.push(buildSale(spec, spec.outlier.price, spec.outlier.soldAt, 'auction'));
+  if (spec.outlier) sales.push(buildSale(spec, spec.outlier.price, spec.outlier.soldAt, 'auction', sales.length));
   return sales;
 }
 
@@ -273,4 +281,121 @@ export function listTapeCards(comps: readonly SoldComp[] = DEMO_SOLD_COMPS): Tap
 
 export function tapeCard(cardId: string, comps: readonly SoldComp[] = DEMO_SOLD_COMPS): TapeCard | null {
   return listTapeCards(comps).find((card) => card.cardId === cardId) ?? null;
+}
+
+/**
+ * Demo grade ladder. Multiples are relative to PSA 9.
+ * `share` is that grade's slice of the graded population. Raw is priced and has no pop.
+ */
+const GRADE_LADDER = [
+  { grader: 'RAW', grade: null, multiple: 0.28, share: 0, rank: 0 },
+  { grader: 'PSA', grade: '5', multiple: 0.4, share: 0.08, rank: 1 },
+  { grader: 'PSA', grade: '6', multiple: 0.48, share: 0.1, rank: 2 },
+  { grader: 'SGC', grade: '9', multiple: 0.55, share: 0.07, rank: 3 },
+  { grader: 'PSA', grade: '8', multiple: 0.62, share: 0.22, rank: 4 },
+  { grader: 'SGC', grade: '10', multiple: 0.85, share: 0.06, rank: 5 },
+  { grader: 'PSA', grade: '9', multiple: 1, share: 0.2, rank: 6 },
+  { grader: 'BGS', grade: '9.5', multiple: 1.7, share: 0.09, rank: 7 },
+  { grader: 'PSA', grade: '10', multiple: 2.15, share: 0.18, rank: 8 },
+] as const satisfies readonly { grader: Grader; grade: string | null; multiple: number; share: number; rank: number }[];
+
+const POP_MONTHS = ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'] as const;
+
+export interface GradeRung {
+  grader: Grader;
+  grade: string | null;
+  label: string;
+  value: number;
+  pop: number;
+  rank: number;
+  held: boolean;
+}
+
+export interface PopTrendPoint {
+  month: string;
+  totalPop: number;
+  gemRate: number;
+}
+
+export interface PopDemo {
+  popAtGrade: number;
+  popHigher: number;
+  totalPop: number;
+  gemRate: number;
+  trend: readonly PopTrendPoint[];
+}
+
+function hashId(id: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < id.length; i += 1) {
+    hash ^= id.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function rungKey(grader: Grader, grade: string | null): string {
+  return `${grader}|${grade ?? ''}`;
+}
+
+function ladderLabel(grader: Grader, grade: string | null): string {
+  return grader === 'RAW' ? 'Raw' : `${grader} ${grade ?? ''}`.trim();
+}
+
+function censusFor(spec: CardSpec): { rungs: GradeRung[]; pop: PopDemo } {
+  const anchor = spec.monthly[spec.monthly.length - 1] ?? 1;
+  const own =
+    GRADE_LADDER.find((rung) => rung.grader === spec.grader && (rung.grade ?? '') === (spec.grade ?? '')) ??
+    GRADE_LADDER[0];
+  const ownMultiple = own.multiple || 1;
+  const totalPop = 480 + (hashId(spec.cardId) % 2400);
+  const graded = GRADE_LADDER.filter((rung) => rung.share > 0);
+  const popByKey = new Map<string, number>();
+  let used = 0;
+  graded.forEach((rung, index) => {
+    const pop = index === graded.length - 1 ? totalPop - used : Math.round(totalPop * rung.share);
+    used += pop;
+    popByKey.set(rungKey(rung.grader, rung.grade), pop);
+  });
+  const heldKey = rungKey(spec.grader, spec.grade);
+  const rungs: GradeRung[] = GRADE_LADDER.map((rung) => ({
+    grader: rung.grader,
+    grade: rung.grade,
+    label: ladderLabel(rung.grader, rung.grade),
+    value: Math.max(1, Math.round(anchor * (rung.multiple / ownMultiple))),
+    pop: popByKey.get(rungKey(rung.grader, rung.grade)) ?? 0,
+    rank: rung.rank,
+    held: rungKey(rung.grader, rung.grade) === heldKey,
+  }));
+  const popAtGrade = popByKey.get(heldKey) ?? 0;
+  const popHigher = GRADE_LADDER.filter((rung) => rung.rank > own.rank).reduce(
+    (sum, rung) => sum + (popByKey.get(rungKey(rung.grader, rung.grade)) ?? 0),
+    0,
+  );
+  const gemPop = popByKey.get('PSA|10') ?? 0;
+  const gemRate = totalPop > 0 ? Math.round((gemPop / totalPop) * 1000) / 10 : 0;
+  const trend: PopTrendPoint[] = POP_MONTHS.map((month, index) => {
+    const t = index / (POP_MONTHS.length - 1);
+    const last = index === POP_MONTHS.length - 1;
+    return {
+      month,
+      totalPop: last ? totalPop : Math.round(totalPop * (0.9 + 0.1 * t)),
+      gemRate: last ? gemRate : Math.round(gemRate * (0.92 + 0.08 * t) * 10) / 10,
+    };
+  });
+  return { rungs, pop: { popAtGrade, popHigher, totalPop, gemRate, trend } };
+}
+
+const CENSUS = new Map(SPECS.map((spec) => [spec.cardId, censusFor(spec)]));
+
+/** Demo marks and population for every grader and grade on this card. */
+export function byGrade(cardId: string): GradeRung[] {
+  return (CENSUS.get(cardId)?.rungs ?? []).map((rung) => ({ ...rung }));
+}
+
+/** Demo pop count, pop higher, total pop, gem rate, and a six-month pop trend. */
+export function popDemo(cardId: string): PopDemo | null {
+  const pop = CENSUS.get(cardId)?.pop;
+  if (!pop) return null;
+  return { ...pop, trend: pop.trend.map((point) => ({ ...point })) };
 }
