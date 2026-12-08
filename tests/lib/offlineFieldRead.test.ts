@@ -29,9 +29,9 @@ describe('offline field cache', () => {
     expect(manifest.icons.map((icon) => icon.sizes)).toEqual(expect.arrayContaining(['192x192', '512x512']));
     expect(manifest.shortcuts.map((shortcut) => shortcut.name)).toEqual(['Scan', 'Show mode', 'Collection']);
     expect(manifest.shortcuts.map((shortcut) => shortcut.url)).toEqual([
-      '/#/card-show-mode?camera=1',
-      '/#/card-show-mode',
-      '/#/collection',
+      '/card-show-mode?camera=1',
+      '/card-show-mode',
+      '/collection',
     ]);
     const worker = readFileSync('public/sw.js', 'utf8');
     expect(worker).toContain("const CACHE_VERSION = 'msi-v7'");

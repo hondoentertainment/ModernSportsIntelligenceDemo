@@ -30,7 +30,7 @@ test.describe('Watchlist and show alert digest', () => {
     }, entries);
     await restoreLocalKeysOnNextLoad(page, entries);
     await page.reload();
-    await page.goto('/#/alerts');
+    await page.goto('/alerts');
     const digest = page.getByRole('region', { name: 'Watchlist and show alert digest' });
     await expect(digest).toBeVisible({ timeout: 20_000 });
     await expect(digest.getByText(/not a live tape/i).first()).toBeVisible();
@@ -72,7 +72,7 @@ test.describe('Watchlist and show alert digest', () => {
     }, entries);
     await restoreLocalKeysOnNextLoad(page, entries);
     await page.reload();
-    await page.goto('/#/alerts');
+    await page.goto('/alerts');
     const digest = page.getByRole('region', { name: 'Watchlist and show alert digest' });
     await expect(digest.getByText('Aaron Judge under target')).toBeVisible({ timeout: 20_000 });
     await expect(digest.getByText(/PSA 10 sold comps median \$220 is 26.7% under your \$300 target/)).toBeVisible();

@@ -41,7 +41,11 @@ describe('PriceTruthMark', () => {
 
 describe('pricing pages', () => {
   it('explains the demo methodology without a live badge', () => {
-    render(<HowWePrice />);
+    render(
+      <MemoryRouter>
+        <HowWePrice />
+      </MemoryRouter>,
+    );
     expect(screen.getByRole('heading', { name: /how we price/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /comp review/i })).toBeInTheDocument();
     expect(screen.getByText(/wrong parallel/i)).toBeInTheDocument();

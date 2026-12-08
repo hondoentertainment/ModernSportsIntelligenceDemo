@@ -287,7 +287,7 @@ const CardGridItem: React.FC<CardGridItemProps> = React.memo(({
             {tapeCard(card.id) && (
               <a
                 className="mt-2 inline-block text-[10px] font-black uppercase tracking-widest text-brand-lime"
-                href={`#/cards/${encodeURIComponent(card.id)}`}
+                href={`/cards/${encodeURIComponent(card.id)}`}
               >
                 Sold-comp detail
               </a>

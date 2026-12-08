@@ -1,7 +1,7 @@
 
 import React, { Suspense, useState, useEffect, lazy } from 'react';
 import {
-  HashRouter as Router,
+  BrowserRouter as Router,
   Routes,
   Route,
   Navigate,
@@ -34,6 +34,8 @@ import { initDAL } from './lib/dal';
 import { isBetaSurfacesEnabled } from './lib/productionLaunch';
 import { isPublicDemoSession } from './lib/demoSession';
 import DemoModeBanner from './components/DemoModeBanner';
+import LegacyHashRedirect from './components/LegacyHashRedirect';
+import PublicHome from './components/PublicHome';
 
 // Labs routes (everything outside the curated product surface) only mount when
 // the beta-surfaces flag is on. Dev builds keep them on for convenience; see
@@ -339,7 +341,6 @@ const AppLayout: React.FC<{ isSidebarOpen: boolean, setIsSidebarOpen: React.Disp
                 <Route path="/card-show-mode" element={<CardShowModePage />} />
                 <Route path="/grading" element={<GradingTrackerPage />} />
                 <Route path="/local-card-shows" element={<LocalCardShows />} />
-                <Route path="/how-we-price" element={<HowWePrice />} />
                 <Route path="/indexes" element={<MarketIndexes />} />
                 <Route path="/market-pulse" element={<CompsMarketPulse />} />
                 <Route path="/cards" element={<CardPriceDetail />} />
@@ -375,9 +376,6 @@ const AppLayout: React.FC<{ isSidebarOpen: boolean, setIsSidebarOpen: React.Disp
       </div>
       <CommandPalette isOpen={isPaletteOpen} onClose={() => setIsPaletteOpen(false)} />
       <Suspense fallback={null}>
-        <GuidedTour />
-      </Suspense>
-      <Suspense fallback={null}>
         <DemoFlowWidget />
       </Suspense>
     </div>
@@ -395,10 +393,15 @@ const App: React.FC = () => {
             <ToastProvider>
               <Router>
                 <DocumentTitleSync />
+                <LegacyHashRedirect />
+                <Suspense fallback={null}>
+                  <GuidedTour />
+                </Suspense>
                 <LazyErrorBoundary>
                   <Suspense fallback={<PageLoadingFallback />}>
                     <Routes>
                       {/* Public Routes */}
+                      <Route path="/how-we-price" element={<HowWePrice />} />
                       <Route path="/login" element={<Login />} />
                       <Route path="/signup" element={<Signup />} />
                       <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -408,13 +411,17 @@ const App: React.FC = () => {
                       <Route path="/c/:slug" element={<PublicCardPage />} />
                       <Route path="/market-brief" element={<MarketBriefPage />} />
 
-                      {/* Protected Routes */}
+                      {/* Protected Routes. Logged-out `/` is the landing page; a session still gets the app home. */}
                       <Route path="/*" element={
-                        <ProtectedRoute>
-                          <SyncSchedulerInitializer>
-                            <AppLayout isSidebarOpen={isSidebarOpen} setIsSidebarOpen={setIsSidebarOpen} />
-                          </SyncSchedulerInitializer>
-                        </ProtectedRoute>
+                        <PublicHome
+                          app={
+                            <ProtectedRoute>
+                              <SyncSchedulerInitializer>
+                                <AppLayout isSidebarOpen={isSidebarOpen} setIsSidebarOpen={setIsSidebarOpen} />
+                              </SyncSchedulerInitializer>
+                            </ProtectedRoute>
+                          }
+                        />
                       } />
                     </Routes>
                   </Suspense>

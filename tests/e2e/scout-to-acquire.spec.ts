@@ -2,18 +2,18 @@ import { test, expect, type Page } from '@playwright/test';
 
 async function enterDemoMode(page: Page): Promise<void> {
     await page.context().clearCookies();
-    await page.goto('/#/login');
+    await page.goto('/login');
     await page.evaluate(() => {
         localStorage.clear();
         sessionStorage.clear();
         localStorage.setItem('msi-guided-tour-completed', JSON.stringify('true'));
     });
     await page.reload();
-    await page.goto('/#/login');
+    await page.goto('/login');
     const demoButton = page.getByRole('button', { name: /demo|enter demo mode/i });
     await expect(demoButton).toBeVisible({ timeout: 15_000 });
     await demoButton.click();
-    await expect(page).toHaveURL(/#\/?$/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
 }
 
 test.describe('Scout-to-Acquire happy path (demo smoke)', () => {
@@ -21,7 +21,7 @@ test.describe('Scout-to-Acquire happy path (demo smoke)', () => {
         test.setTimeout(120_000);
         await enterDemoMode(page);
 
-        await page.goto('/#/collection');
+        await page.goto('/collection');
         await expect(page.getByRole('heading', { name: /asset repository/i })).toBeVisible({ timeout: 20_000 });
         await expect(page.getByRole('heading', { name: /peer intent board/i })).toBeVisible();
         await expect(page.getByText(/not a P2P exchange/i).first()).toBeVisible();
@@ -42,10 +42,10 @@ test.describe('Scout-to-Acquire happy path (demo smoke)', () => {
             page.getByRole('heading', { level: 3, name: uniquePlayer }).first(),
         ).toBeVisible({ timeout: 10_000 });
 
-        await page.goto('/#/');
+        await page.goto('/');
         await expect(page.getByRole('link', { name: /launch war room/i })).toBeVisible({ timeout: 15_000 });
         await page.getByRole('link', { name: /launch war room/i }).click();
-        await expect(page).toHaveURL(/#\/war-room/);
+        await expect(page).toHaveURL(/\/war-room/);
         await expect(page.getByRole('heading', { name: 'Analyst War Room', level: 1 })).toBeVisible({ timeout: 15_000 });
         await expect(page.getByText(/Multi-agent output is AI-generated guidance/i)).toBeVisible();
 

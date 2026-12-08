@@ -1,7 +1,8 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, ChevronRight, ChevronLeft, Sparkles, Zap, ScanEye, Landmark, BarChart3, Layers } from 'lucide-react';
+import { X, ChevronRight, ChevronLeft, ScanLine, Layers, Scale, Tag, MessageSquare } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 import { store } from '../lib/dal/syncStore';
 
 const TOUR_STORAGE_KEY = 'msi-guided-tour-completed';
@@ -19,64 +20,54 @@ interface TourStep {
 
 const TOUR_STEPS: TourStep[] = [
   {
-    id: 'dashboard',
-    title: 'League Intelligence Dashboard',
-    description: 'Your command center. See portfolio NAV, P/L, market signals, and AI agent insights all in one view. This is where your sports card intelligence journey begins.',
+    id: 'scan',
+    title: 'Scan',
+    description: 'Photograph a card or look up a cert. Matches on this page are seeded demo data, with a match confidence you can confirm.',
     tier: 'Core',
     tierColor: 'text-slate-300',
-    icon: <BarChart3 size={24} className="text-brand-lime" />,
-    path: '/',
-    highlight: 'Core Platform',
+    icon: <ScanLine size={24} className="text-brand-lime" />,
+    path: '/scan-intake',
+    highlight: 'Demo',
   },
   {
     id: 'collection',
-    title: 'Collection & Inventory',
-    description: 'Add, manage, and track every card in your portfolio. Supports grading, pricing, scarcity badges, and 40+ analytical tools accessible from each card.',
+    title: 'Collection',
+    description: 'The book lives in this browser. A Collectr or Market Movers-style CSV can be mapped, previewed, and checked for duplicates before it is applied.',
     tier: 'Core',
     tierColor: 'text-slate-300',
     icon: <Layers size={24} className="text-brand-lime" />,
     path: '/collection',
-    highlight: 'Core Platform',
+    highlight: 'Demo',
   },
   {
-    id: 'deep-search',
-    title: 'Deep Search Intelligence',
-    description: 'Search by "vibe" — find cards by trajectory, era, or similarity using AI. Ask questions like "rising rookies under $50" and get institutional-grade results.',
+    id: 'confidence',
+    title: 'Value confidence',
+    description: 'Confidence is 1 to 5 from the demo tape. The method is public. These are demo estimates, not a live Market Movers or Card Ladder price.',
     tier: 'Core',
     tierColor: 'text-slate-300',
-    icon: <Sparkles size={24} className="text-brand-lime" />,
-    path: '/deep-search',
-    highlight: 'AI-Powered',
+    icon: <Scale size={24} className="text-brand-lime" />,
+    path: '/how-we-price',
+    highlight: 'Demo',
   },
   {
-    id: 'stress-test',
-    title: 'Monte Carlo Stress Testing',
-    description: 'Run 1,000+ simulated portfolio paths to understand risk. See Value-at-Risk, drawdown analysis, and scenario impacts like market crashes or grading scandals.',
-    tier: 'Differentiated',
-    tierColor: 'text-brand-lime',
-    icon: <Zap size={24} className="text-brand-lime" />,
-    path: '/',
-    highlight: 'Differentiated',
+    id: 'deals',
+    title: 'Deals',
+    description: 'Demo asks sit next to the tape. A low-confidence ask is labeled. Nothing here is a live marketplace.',
+    tier: 'Core',
+    tierColor: 'text-slate-300',
+    icon: <Tag size={24} className="text-brand-lime" />,
+    path: '/deals',
+    highlight: 'Demo',
   },
   {
-    id: 'vision-grading',
-    title: 'AI Vision Grading Lab',
-    description: 'Upload card images for AI-powered grade prediction. Get sub-grade analysis, defect mapping, and submission ROI calculation before spending on grading fees.',
-    tier: 'Industry-First',
-    tierColor: 'text-red-400',
-    icon: <ScanEye size={24} className="text-red-400" />,
-    path: '/',
-    highlight: 'Industry-First',
-  },
-  {
-    id: 'fractional-vault',
-    title: 'Fractional Vault & Copy-Trading',
-    description: 'Buy fractional shares of grail cards starting from $1, and copy top collectors\' portfolio moves. Think eToro meets the sports card hobby.',
-    tier: 'Industry-First',
-    tierColor: 'text-red-400',
-    icon: <Landmark size={24} className="text-red-400" />,
-    path: '/fractional-vault',
-    highlight: 'Industry-First',
+    id: 'analyst',
+    title: 'Analyst',
+    description: 'Ask a sell question. The note cites the demo comps and the confidence score. It is not financial advice.',
+    tier: 'Core',
+    tierColor: 'text-slate-300',
+    icon: <MessageSquare size={24} className="text-brand-lime" />,
+    path: '/analyst',
+    highlight: 'Demo',
   },
 ];
 
@@ -84,18 +75,19 @@ const GuidedTour: React.FC = () => {
   const [isVisible, setIsVisible] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   useEffect(() => {
+    if (!user) return;
     const completed = store.get<string>(TOUR_STORAGE_KEY, '');
     if (!completed) {
-      // Show after a brief delay so the page loads first
       const timer = setTimeout(() => setIsVisible(true), 1500);
       return () => clearTimeout(timer);
     }
-  }, []);
+  }, [user]);
 
   const completeTour = useCallback(() => {
-    store.set(TOUR_STORAGE_KEY, 'true');
+    store.setLocalOnly(TOUR_STORAGE_KEY, 'true');
     setIsVisible(false);
   }, []);
 
@@ -128,7 +120,7 @@ const GuidedTour: React.FC = () => {
   const progress = ((currentStep + 1) / TOUR_STEPS.length) * 100;
 
   return (
-    <div className="fixed inset-0 z-250 pointer-events-none">
+    <div className="fixed inset-0 z-250 pointer-events-none" role="dialog" aria-modal="true" aria-labelledby="guided-tour-title">
       {/* Dimmed overlay */}
       <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px] pointer-events-auto" />
 
@@ -170,7 +162,7 @@ const GuidedTour: React.FC = () => {
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1">
-                  <h3 className="text-sm font-bold text-white">{step.title}</h3>
+                  <h3 id="guided-tour-title" className="text-sm font-bold text-white">{step.title}</h3>
                   <span className={`text-[8px] px-1.5 py-0.5 rounded-full font-bold uppercase ${
                     step.highlight === 'Industry-First' ? 'bg-red-500/10 text-red-400' :
                     step.highlight === 'Differentiated' ? 'bg-brand-lime/10 text-brand-lime' :

@@ -45,7 +45,7 @@ test.describe('Visual regression smoke', () => {
     }
 
     test('Dashboard at /', async ({ page }) => {
-        await page.goto('/#/');
+        await page.goto('/');
         // Wait for the hero copy ("Net Asset" or "SYSTEM") to render so we
         // don't snapshot the suspense fallback.
         await expect(
@@ -61,7 +61,7 @@ test.describe('Visual regression smoke', () => {
     });
 
     test('Command palette open over Dashboard', async ({ page }) => {
-        await page.goto('/#/');
+        await page.goto('/');
         await expect(
             page.getByText(/net asset|system\s+initialization/i).first(),
         ).toBeVisible({ timeout: 15_000 });
@@ -80,7 +80,7 @@ test.describe('Visual regression smoke', () => {
     });
 
     test('Sidebar collapsed and expanded', async ({ page }) => {
-        await page.goto('/#/');
+        await page.goto('/');
         await expect(
             page.getByText(/net asset|system\s+initialization/i).first(),
         ).toBeVisible({ timeout: 15_000 });

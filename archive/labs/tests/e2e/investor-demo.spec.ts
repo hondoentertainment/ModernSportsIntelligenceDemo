@@ -39,11 +39,11 @@ const CHART_RENDER_TIMEOUT = 10_000;
  * dashboard to confirm authentication.
  */
 async function enterDemoMode(page: Page): Promise<void> {
-    await page.goto('/#/login');
+    await page.goto('/login');
     const demoButton = page.getByRole('button', { name: /demo|enter demo/i });
     await expect(demoButton).toBeVisible({ timeout: 10_000 });
     await demoButton.click();
-    await expect(page).toHaveURL(/#\/$/, { timeout: PAGE_LOAD_TIMEOUT });
+    await expect(page).toHaveURL(/\/$/, { timeout: PAGE_LOAD_TIMEOUT });
 }
 
 /**
@@ -317,7 +317,7 @@ test.describe('Investor Demo Flow', () => {
 
     test('Navigation between features works', async ({ page }) => {
         // Start at dashboard
-        await expect(page).toHaveURL(/#\/$/);
+        await expect(page).toHaveURL(/\/$/);
 
         // Navigate to first feature
         await navigateToFeature(page, '/card-genome-sequencer');

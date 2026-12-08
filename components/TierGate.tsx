@@ -55,7 +55,7 @@ const TierGate: React.FC<TierGateProps> = ({ children, requiredTier, featureName
         advanced analytics, AI-powered insights, and institutional-grade tools.
       </p>
       <a
-        href="#/billing"
+        href="/billing"
         className="inline-flex items-center gap-2 px-6 py-3 bg-lime-400 text-gray-900 text-xs font-black uppercase tracking-widest rounded-lg hover:bg-white transition-colors"
       >
         View Plans <ArrowUpRight size={14} />

@@ -98,7 +98,7 @@ self.addEventListener('fetch', (event) => {
                 .catch(() =>
                     caches.match(event.request).then((cached) => {
                         if (cached) return cached;
-                        // Hash-router shell: serve cached SPA so /#/routes still open offline.
+                        // SPA shell: serve the cached app so clean routes still open offline.
                         return caches.match('/').then((root) =>
                             root ||
                             caches.match('/index.html').then((index) => index || caches.match('/offline.html'))

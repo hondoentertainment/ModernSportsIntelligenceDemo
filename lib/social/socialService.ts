@@ -865,5 +865,5 @@ export async function fetchLeaderboard(): Promise<LeaderboardEntry[]> {
 }
 
 export function generateShareLink(username: string): string {
-  return `${window.location.origin}/#/p/${username}`;
+  return `${window.location.origin}/p/${username}`;
 }

@@ -185,14 +185,14 @@ const Profile: React.FC = () => {
           </div>
           <div className="flex gap-2 w-full md:w-auto">
             <button onClick={() => {
-              window.navigator.clipboard.writeText(`${window.location.origin}/#/p/${user?.user_metadata?.username || 'demo_user'}`);
+              window.navigator.clipboard.writeText(`${window.location.origin}/p/${user?.user_metadata?.username || 'demo_user'}`);
               setSaved(true);
               setTimeout(() => setSaved(false), 2000);
             }} className="flex-1 md:flex-none px-6 py-3 bg-brand-charcoal hover:bg-slate-800 border border-slate-700 rounded-xl text-white font-bold flex items-center justify-center gap-2 transition-all">
               {saved ? <Check size={18} /> : <Copy size={18} />}
               {saved ? 'Copied' : 'Copy Link'}
             </button>
-            <a href={`/#/p/${user?.user_metadata?.username || 'demo_user'}`} target="_blank" rel="noopener noreferrer" className="flex-1 md:flex-none px-6 py-3 bg-brand-lime text-brand-charcoal rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-brand-green transition-all">
+            <a href={`/p/${user?.user_metadata?.username || 'demo_user'}`} target="_blank" rel="noopener noreferrer" className="flex-1 md:flex-none px-6 py-3 bg-brand-lime text-brand-charcoal rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-brand-green transition-all">
               <Eye size={18} />
               View
             </a>

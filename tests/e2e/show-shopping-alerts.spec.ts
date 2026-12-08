@@ -96,9 +96,9 @@ test.describe('Show alerts and shopping list', () => {
         await enterDemoMode(page);
         await seedBook(page);
         await page.reload();
-        await expect(page).toHaveURL(/#\/?$/, { timeout: 20_000 });
+        await expect(page).toHaveURL(/\/$/, { timeout: 20_000 });
 
-        await page.goto('/#/local-card-shows');
+        await page.goto('/local-card-shows');
         await expect(page.getByRole('heading', { name: /local card shows/i })).toBeVisible({ timeout: 20_000 });
         const alerts = page.getByRole('region', { name: 'Show alerts' });
         await expect(alerts.getByText(/not a promoter feed/i)).toBeVisible();
@@ -138,7 +138,7 @@ test.describe('Show alerts and shopping list', () => {
         await enterDemoMode(page);
         await seedBook(page);
         await page.reload();
-        await page.goto('/#/local-card-shows');
+        await page.goto('/local-card-shows');
         const shopping = page.getByRole('region', { name: /shopping list for nyc monthly card meetup/i });
         await expect(shopping.getByLabel('Paid price for Jayson Tatum')).toBeVisible({ timeout: 20_000 });
         await shopping.getByLabel('Paid price for Jayson Tatum').fill('150');
@@ -158,7 +158,7 @@ test.describe('Show alerts and shopping list', () => {
             return filed ? `${filed.purchasePrice}:${filed.taxBasis}` : '';
         })).toBe('150:150');
 
-        await page.goto('/#/collection');
+        await page.goto('/collection');
         await expect(page.getByRole('heading', { name: /asset repository/i })).toBeVisible({ timeout: 20_000 });
         await page.getByPlaceholder(/query collection/i).fill('Jayson Tatum');
         await expect(page.getByText('Jayson Tatum').first()).toBeVisible();
