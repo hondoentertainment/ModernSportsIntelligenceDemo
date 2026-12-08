@@ -112,8 +112,7 @@ class SyncedStore {
       // Per the contract documented above, every value reaching this sink is
       // either non-sensitive (public PSA cert IDs, masked API keys) or
       // user-owned demo data. Audited in scripts/audit-localstorage.mjs.
-      // lgtm[js/clear-text-storage-of-sensitive-information]
-      localStorage.setItem(key, JSON.stringify(value));
+      localStorage.setItem(key, JSON.stringify(value)); // codeql[js/clear-text-storage-of-sensitive-information] lgtm[js/clear-text-storage-of-sensitive-information]
     } catch {
       // quota exceeded — DAL will handle persistence
     }
