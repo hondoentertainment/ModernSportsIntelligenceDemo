@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useMemo, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import type { CardInventory, TargetWatchlist } from '../types';
 import type { ResolvedLocalCardShow } from '../lib/shows/localCardShowCatalog';
+import { appendSavedDealPins, readDealPinStamp } from '../lib/deals/belowCompsFeed';
 import {
   SHOW_SHOPPING_LIST_DISCLOSURE,
   buildShowShoppingList,
@@ -164,10 +165,15 @@ const ShowShoppingList: React.FC<Props> = ({
   onFileBuy,
   onRecordSale,
 }) => {
-  const list = useMemo(
-    () => buildShowShoppingList({ show, inventory, targets, liveTape }),
-    [show, inventory, targets, liveTape],
+  const pinStamp = useSyncExternalStore(
+    (listener) => store.onWrite(listener),
+    () => readDealPinStamp(),
+    () => '',
   );
+  const list = useMemo(() => {
+    void pinStamp;
+    return appendSavedDealPins(buildShowShoppingList({ show, inventory, targets, liveTape }), show);
+  }, [show, inventory, targets, liveTape, pinStamp]);
   const places = readPlaces();
   const savedCash = useSyncExternalStore(
     listener => store.onWrite(listener),

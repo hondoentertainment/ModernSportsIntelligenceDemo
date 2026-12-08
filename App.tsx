@@ -98,6 +98,9 @@ const CollectorAuditDossier = lazy(() => import('./pages/CollectorAuditDossier.t
 const ApiLicensing = lazy(() => import('./pages/ApiLicensing.tsx'));
 const CardShowModePage = lazy(() => import('./pages/CardShowModePage.tsx'));
 const LocalCardShows = lazy(() => import('./pages/LocalCardShows.tsx'));
+const ScanIntake = lazy(() => import('./pages/ScanIntake.tsx'));
+const DealsFeed = lazy(() => import('./pages/DealsFeed.tsx'));
+const WeeklyIntelligence = lazy(() => import('./pages/WeeklyIntelligence.tsx'));
 
 // Phases 129-138: Competitive differentiators
 
@@ -324,6 +327,9 @@ const AppLayout: React.FC<{ isSidebarOpen: boolean, setIsSidebarOpen: React.Disp
                 <Route path="/api-licensing" element={<ApiLicensing />} />
                 <Route path="/card-show-mode" element={<CardShowModePage />} />
                 <Route path="/local-card-shows" element={<LocalCardShows />} />
+                <Route path="/scan-intake" element={<ScanIntake />} />
+                <Route path="/deals" element={<DealsFeed />} />
+                <Route path="/weekly-intelligence" element={<WeeklyIntelligence />} />
                 {/* Labs surface — five flag-gated routes kept (see docs/LABS_ARCHIVE.md).
                     Still off unless VITE_FF_ENABLE_BETA_SURFACES is set; dev builds
                     mount them via import.meta.env.DEV. Public demo sessions hide them. */}
