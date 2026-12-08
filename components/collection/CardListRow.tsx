@@ -9,6 +9,7 @@ import { compsUsedForPreferred, preferredValuationForCard } from '../../lib/pric
 import { buildPricingTruthForCard, chipsFromPricingTruth } from '../../lib/pricing/pricingTruth';
 import ValuationProvenanceChips from '../ValuationProvenanceChips';
 import CompsUsedPanel from '../CompsUsedPanel';
+import PriceTruthMark from '../pricing/PriceTruthMark';
 import ScarcityBadge from '../ScarcityBadge';
 import SeasonalWindowChip from '../SeasonalWindowChip';
 import Sparkline from '../Sparkline';
@@ -99,6 +100,14 @@ const CardListRow: React.FC<CardListRowProps> = React.memo(({
           title={truthChips.title}
         />
         <CompsUsedPanel compact view={compsUsedForPreferred(preferred, card.salesData)} />
+        <PriceTruthMark
+          cardId={card.id}
+          player={card.player}
+          grader={card.isGraded ? (card.gradingCompany ?? 'Other') : 'RAW'}
+          grade={card.isGraded ? (card.grade ?? null) : null}
+          lastKnown={card.currentValue ?? null}
+          compact
+        />
         {card.status !== 'sold' && (
           <div className="mt-2">
             <BreakEvenStrip card={card} compact onOpenFull={actionHandlers.onOpenBreakEven} />

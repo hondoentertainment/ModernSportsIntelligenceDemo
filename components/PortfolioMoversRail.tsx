@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { TrendingDown, TrendingUp } from 'lucide-react';
 import type { CardInventory } from '../types';
 import { listPortfolioMovers, PORTFOLIO_MOVERS_DISCLOSURE } from '../lib/analytics/portfolioMovers';
+import PriceTruthMark from './pricing/PriceTruthMark';
 import EqualShareLine from './EqualShareLine';
 import IndexBeatLine from './IndexBeatLine';
 import WeightGapLine from './WeightGapLine';
@@ -56,12 +57,15 @@ const PortfolioMoversRail: React.FC<Props> = ({ inventory, favoriteIds, compact 
             <ul className="space-y-2">
               {report.gainers.length === 0 && <li className="text-[11px] text-slate-500">No local gainers yet.</li>}
               {report.gainers.map((row) => (
-                <li key={row.cardId} className="flex items-center justify-between gap-3 text-sm">
-                  <span className="text-white">{row.player}</span>
-                  <span className="inline-flex items-center gap-1 font-mono text-xs text-emerald-300">
-                    <TrendingUp size={12} aria-hidden />
-                    +{row.changePct.toFixed(1)}% · ${Math.round(row.changeAbs).toLocaleString()}
-                  </span>
+                <li key={row.cardId} className="text-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-white">{row.player}</span>
+                    <span className="inline-flex items-center gap-1 font-mono text-xs text-emerald-300">
+                      <TrendingUp size={12} aria-hidden />
+                      +{row.changePct.toFixed(1)}% · ${Math.round(row.changeAbs).toLocaleString()}
+                    </span>
+                  </div>
+                  <PriceTruthMark cardId={row.cardId} player={row.player} lastKnown={row.to} compact />
                 </li>
               ))}
             </ul>
@@ -71,12 +75,15 @@ const PortfolioMoversRail: React.FC<Props> = ({ inventory, favoriteIds, compact 
             <ul className="space-y-2">
               {report.losers.length === 0 && <li className="text-[11px] text-slate-500">No local losers yet.</li>}
               {report.losers.map((row) => (
-                <li key={row.cardId} className="flex items-center justify-between gap-3 text-sm">
-                  <span className="text-white">{row.player}</span>
-                  <span className="inline-flex items-center gap-1 font-mono text-xs text-rose-300">
-                    <TrendingDown size={12} aria-hidden />
-                    {row.changePct.toFixed(1)}% · ${Math.round(row.changeAbs).toLocaleString()}
-                  </span>
+                <li key={row.cardId} className="text-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-white">{row.player}</span>
+                    <span className="inline-flex items-center gap-1 font-mono text-xs text-rose-300">
+                      <TrendingDown size={12} aria-hidden />
+                      {row.changePct.toFixed(1)}% · ${Math.round(row.changeAbs).toLocaleString()}
+                    </span>
+                  </div>
+                  <PriceTruthMark cardId={row.cardId} player={row.player} lastKnown={row.to} compact />
                 </li>
               ))}
             </ul>

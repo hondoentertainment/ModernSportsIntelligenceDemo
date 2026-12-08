@@ -1,0 +1,198 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it, vi } from 'vitest';
+import { DEMO_SYNTHETIC_SOURCE } from '../../lib/analytics/priceHistory';
+import {
+  readCardHedge,
+  readCompsOrThrow,
+  readDemoComps,
+  readEbayMarketplaceInsights,
+} from '../../lib/pricing/soldTape/adapters';
+import {
+  listCategoryIndexes,
+  compsMarketPulse,
+  compsPortfolioGap,
+} from '../../lib/pricing/soldTape/indexes';
+import {
+  confidenceFromSignals,
+  priceBadge,
+  priceFromComps,
+  recencyWeight,
+  splitOutliers,
+  weightedMedian,
+} from '../../lib/pricing/soldTape/math';
+import { DEMO_COMP_SOURCE, soldCompSchema, type SoldComp } from '../../lib/pricing/soldTape/schema';
+import { getCardValue } from '../../lib/pricing/getCardValue';
+
+const NOW = Date.parse('2026-12-01T00:00:00.000Z');
+
+function readSrc(relativePath: string): string {
+  return readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), 'utf8');
+}
+
+function comp(price: number, overrides: Partial<SoldComp> = {}): SoldComp {
+  return {
+    cardId: 'fence',
+    player: 'Fence',
+    year: 2020,
+    set: 'Demo',
+    sport: 'Baseball',
+    league: 'MLB',
+    grader: 'PSA',
+    grade: '10',
+    rookie: false,
+    price,
+    soldAt: '2026-11-01T00:00:00.000Z',
+    venue: 'Demo marketplace',
+    saleType: 'auction',
+    source: 'demo_synthetic',
+    ...overrides,
+  };
+}
+
+describe('sold comp schema and adapters', () => {
+  it('accepts accepted best offer and rejects an unknown sale type', () => {
+    expect(soldCompSchema.safeParse(comp(12, { saleType: 'accepted_best_offer' })).success).toBe(true);
+    expect(soldCompSchema.safeParse(comp(12, { saleType: 'private_sale' })).success).toBe(true);
+    expect(soldCompSchema.safeParse({ ...comp(12), saleType: 'best_offer' }).success).toBe(false);
+    expect(soldCompSchema.safeParse({ ...comp(12), note: 'extra' }).success).toBe(false);
+  });
+
+  it('tags the demo tape with the same synthetic source as price history', () => {
+    expect(DEMO_COMP_SOURCE).toBe(DEMO_SYNTHETIC_SOURCE);
+    expect(readDemoComps('11').comps.some((row) => row.source === 'demo_synthetic')).toBe(true);
+  });
+
+  it('returns not configured for licensed sources and does not call the network', () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    expect(readEbayMarketplaceInsights().status).toBe('not_configured');
+    expect(readCardHedge().message).toMatch(/not configured/i);
+    expect(() => readCompsOrThrow('card_hedge')).toThrow(/not configured/i);
+    expect(readCompsOrThrow('demo_synthetic', '15')).toHaveLength(6);
+    expect(fetchMock).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps key reads and network calls out of the client adapter', () => {
+    const adapters = readSrc('../../lib/pricing/soldTape/adapters.ts');
+    const value = readSrc('../../lib/pricing/getCardValue.ts');
+    const api = readSrc('../../api/pricing/soldComps.ts');
+    expect(adapters).not.toMatch(/process\.env/);
+    expect(adapters).not.toMatch(/\bfetch\s*\(/);
+    expect(value).not.toMatch(/process\.env/);
+    expect(api).toMatch(/process\.env/);
+    expect(api).not.toMatch(/\bfetch\s*\(/);
+  });
+});
+
+describe('sold comp pricing math', () => {
+  it('leaves a short tape untrimmed and drops a Tukey outlier', () => {
+    const short = splitOutliers([comp(10), comp(11), comp(1000)], NOW);
+    expect(short.outliers).toHaveLength(0);
+    expect(short.kept).toHaveLength(3);
+
+    const fenced = splitOutliers([comp(10), comp(11), comp(12), comp(100)], NOW);
+    expect(fenced.kept.map((row) => row.price).sort((a, b) => a - b)).toEqual([10, 11, 12]);
+    expect(fenced.outliers.map((row) => row.price)).toEqual([100]);
+  });
+
+  it('weights a newer sale above an older sale and takes the weighted median', () => {
+    expect(recencyWeight('2026-11-15T00:00:00.000Z', NOW)).toBeGreaterThan(
+      recencyWeight('2026-06-01T00:00:00.000Z', NOW),
+    );
+    expect(weightedMedian([{ price: 100, weight: 1 }, { price: 200, weight: 3 }])).toBe(200);
+  });
+
+  it('scores confidence from count, recency, dispersion, and grade match', () => {
+    expect(confidenceFromSignals({
+      compCount: 8,
+      newestAgeDays: 5,
+      dispersion: 0.05,
+      gradeMatch: 1,
+      fallback: false,
+    })).toBe(5);
+    expect(confidenceFromSignals({
+      compCount: 0,
+      newestAgeDays: 200,
+      dispersion: 0.9,
+      gradeMatch: 0,
+      fallback: false,
+    })).toBe(1);
+    expect(confidenceFromSignals({
+      compCount: 8,
+      newestAgeDays: 5,
+      dispersion: 0.05,
+      gradeMatch: 1,
+      fallback: true,
+    })).toBe(2);
+  });
+
+  it('keeps the demo badge even when a non-demo source would be live', () => {
+    expect(priceBadge('demo_synthetic', false)).toEqual({ badge: 'demo', badgeLabel: 'Demo' });
+    expect(priceBadge('demo_synthetic', true).badge).toBe('demo');
+    expect(priceBadge('card_hedge', false)).toEqual({ badge: 'live', badgeLabel: 'Live' });
+    expect(priceBadge('ebay_marketplace_insights', true).badge).toBe('stale');
+  });
+
+  it('prices Riley from kept comps and scales the thin card by the player index', () => {
+    const riley = getCardValue('11', { nowMs: NOW });
+    expect(riley.method).toBe('weighted-comps');
+    expect(riley.badge).toBe('demo');
+    expect(riley.excludedOutliers.map((row) => row.price)).toContain(20000);
+    expect(riley.comps.every((row) => row.price !== 20000)).toBe(true);
+    expect(riley.comps.some((row) => row.saleType === 'accepted_best_offer')).toBe(true);
+    expect(riley.value).toBe(weightedMedian(riley.comps.map((row) => ({
+      price: row.price,
+      weight: recencyWeight(row.soldAt, NOW),
+    }))));
+    expect(riley.confidence).toBeGreaterThanOrEqual(4);
+
+    const thin = getCardValue('idx-thin', { nowMs: NOW });
+    expect(thin.method).toBe('index-scaled-fallback');
+    expect(thin.playerIndexMove).toBeCloseTo(0.5);
+    expect(thin.value).toBe(120);
+    expect(thin.confidence).toBeLessThanOrEqual(2);
+    expect(thin.badgeLabel).toMatch(/demo/i);
+
+    const hand = priceFromComps(
+      [comp(80, { cardId: 'solo', player: 'Solo', soldAt: '2026-06-01T00:00:00.000Z' })],
+      { cardId: 'solo', lastKnown: 80, nowMs: NOW },
+    );
+    expect(hand.method).toBe('index-scaled-fallback');
+    expect(hand.value).toBe(80);
+  });
+});
+
+describe('comps indexes and market pulse', () => {
+  it('builds category indexes and leaves Pokemon off', () => {
+    const categories = listCategoryIndexes(NOW);
+    const nba = categories.find((row) => row.id === 'nba-rookies');
+    const pokemon = categories.find((row) => row.id === 'pokemon');
+    expect(nba?.cardIds).toHaveLength(3);
+    expect(nba?.series[0]?.level).toBe(100);
+    expect(nba?.series.length).toBeGreaterThanOrEqual(2);
+    expect(pokemon?.supported).toBe(false);
+    expect(pokemon?.cardIds).toHaveLength(0);
+    expect(pokemon?.reason).toMatch(/not in the catalog/i);
+  });
+
+  it('reports movers, breadth, and volume from the tape', () => {
+    const pulse = compsMarketPulse(NOW);
+    expect(pulse.gainers[0]?.player).toBe('Riley Greene');
+    expect(pulse.losers.some((row) => row.player === 'Julio Rodriguez')).toBe(true);
+    expect(pulse.breadth.advancing + pulse.breadth.declining + pulse.breadth.unchanged).toBe(pulse.breadth.cards);
+    expect(pulse.volume.dollars).toBeGreaterThanOrEqual(20000);
+    expect(pulse.disclosure).toMatch(/not a live/i);
+  });
+
+  it('compares a held book with the equal-weighted comps index', () => {
+    const gap = compsPortfolioGap([{ cardId: '11' }, { cardId: '5' }, { cardId: 'missing' }], NOW);
+    expect(gap.call).toBe('beat');
+    expect(gap.cards).toBe(2);
+    expect(gap.off).toBe(1);
+    expect(gap.overlap).toHaveLength(0);
+    expect(gap.copy).toMatch(/demo tape/i);
+    expect(gap.copy).toMatch(/not a live/i);
+  });
+});

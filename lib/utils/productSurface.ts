@@ -13,6 +13,10 @@ export const PRIMARY_NAV_IDS = [
   'trends',
   'compare',
   'alerts',
+  'how-we-price',
+  'market-indexes',
+  'comps-market-pulse',
+  'card-prices',
   'scan-intake',
   'deals-feed',
   'weekly-intelligence',
@@ -113,6 +117,10 @@ export const SEARCHABLE_FEATURE_IDS = [
   'usability',
   // v7.1: Industry-Absent Innovation — Round 4 (Phases 234-253)
   'audit-trail',
+  'how-we-price',
+  'market-indexes',
+  'comps-market-pulse',
+  'card-price-detail',
 ] as const;
 
 export const COMMAND_ROUTES = [
@@ -221,6 +229,27 @@ export const COMMAND_ROUTES = [
     description: 'Seeded show calendar ranked into buy-at-show calls from your book',
     path: '/local-card-shows',
     keywords: ['show', 'local', 'venue', 'buying', 'deal', 'gap'],
+  },
+  {
+    id: 'nav-how-we-price',
+    label: 'Go to How We Price',
+    description: 'Demo sold-comp methodology, confidence, and source badges',
+    path: '/how-we-price',
+    keywords: ['price', 'comps', 'methodology', 'confidence'],
+  },
+  {
+    id: 'nav-indexes',
+    label: 'Go to Indexes',
+    description: 'Player, category, and custom-basket indexes on the demo tape',
+    path: '/indexes',
+    keywords: ['index', 'basket', 'rookies', 'vintage'],
+  },
+  {
+    id: 'nav-market-pulse',
+    label: 'Go to Market Pulse',
+    description: 'Demo-tape movers, breadth, and volume',
+    path: '/market-pulse',
+    keywords: ['pulse', 'breadth', 'volume', 'movers'],
   },
   {
     id: 'nav-scan-intake',
