@@ -6,6 +6,7 @@ import { pageTitleForPath } from '../lib/documentTitle';
 const DocumentTitleSync: React.FC = () => {
   const { pathname } = useLocation();
   useEffect(() => {
+    if (document.documentElement.dataset.msiPublicMeta === '1') return;
     document.title = pageTitleForPath(pathname);
   }, [pathname]);
   return null;

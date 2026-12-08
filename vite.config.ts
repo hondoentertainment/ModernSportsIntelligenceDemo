@@ -1,7 +1,28 @@
 import path from 'path';
 import react from '@vitejs/plugin-react';
-import { loadEnv } from 'vite';
+import { loadEnv, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+
+/** Preview serves dist/c/<slug>/index.html at /c/<slug>, matching Vercel cleanUrls. */
+function publicReachCleanUrls(): Plugin {
+  return {
+    name: 'public-reach-clean-urls',
+    configurePreviewServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        const raw = req.url ?? '';
+        const q = raw.indexOf('?');
+        const pathname = q === -1 ? raw : raw.slice(0, q);
+        const search = q === -1 ? '' : raw.slice(q);
+        const directory =
+          pathname === '/c' ||
+          (pathname.startsWith('/c/') && !pathname.endsWith('/')) ||
+          pathname === '/market-brief';
+        if (directory && !pathname.includes('.')) req.url = `${pathname}/${search}`;
+        next();
+      });
+    },
+  };
+}
 
 /**
  * Production telemetry gate. A real production build should ship with an error
@@ -36,7 +57,7 @@ export default defineConfig(({ command, mode }) => {
       ignored: ['**/archive/**'],
     },
   },
-  plugins: [react()],
+  plugins: [react(), publicReachCleanUrls()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, '.'),
