@@ -1,8 +1,16 @@
-import { memo, useId, useMemo, useState } from 'react';
+import { memo, useId, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { getCardValue } from '../../lib/pricing/getCardValue';
+import {
+  COMP_REVIEW_REASONS,
+  COMP_REVIEW_LABEL,
+  excludeSale,
+  restoreSale,
+  saleKey,
+  type CompReviewReason,
+} from '../../lib/pricing/soldTape/exclusions';
 import { formatUsd } from '../../lib/pricing/soldTape/format';
-import { GRADERS, SALE_TYPE_LABEL, type Grader } from '../../lib/pricing/soldTape/schema';
+import { GRADERS, SALE_TYPE_LABEL, type Grader, type SoldComp } from '../../lib/pricing/soldTape/schema';
 
 interface Props {
   cardId: string;
@@ -12,6 +20,9 @@ interface Props {
   lastKnown?: number | null;
   compact?: boolean;
   defaultOpen?: boolean;
+  /** Lets a collector mark a sale wrong. The exclusion stays on this device. */
+  reviewable?: boolean;
+  onReviewed?: () => void;
 }
 
 function asGrader(value: string): Grader | null {
@@ -35,19 +46,30 @@ const PriceTruthMark = memo(function PriceTruthMark({
   lastKnown,
   compact = false,
   defaultOpen = false,
+  reviewable = false,
+  onReviewed,
 }: Props) {
   const panelId = useId();
   const [open, setOpen] = useState(defaultOpen);
-  const priced = useMemo(
-    () =>
-      getCardValue(cardId, {
-        ...(player ? { player } : {}),
-        ...(grader !== undefined ? { grader: grader === null ? null : asGrader(grader) } : {}),
-        ...(grade !== undefined ? { grade } : {}),
-        ...(lastKnown != null && lastKnown > 0 ? { lastKnown } : {}),
-      }),
-    [cardId, player, grader, grade, lastKnown],
-  );
+  const [, setRevision] = useState(0);
+  const priced = getCardValue(cardId, {
+    ...(player ? { player } : {}),
+    ...(grader !== undefined ? { grader: grader === null ? null : asGrader(grader) } : {}),
+    ...(grade !== undefined ? { grade } : {}),
+    ...(lastKnown != null && lastKnown > 0 ? { lastKnown } : {}),
+  });
+
+  function review(comp: SoldComp, reason: CompReviewReason) {
+    excludeSale({ key: saleKey(comp), cardId: comp.cardId, reason });
+    setRevision((prev) => prev + 1);
+    onReviewed?.();
+  }
+
+  function restore(comp: SoldComp) {
+    restoreSale(saleKey(comp));
+    setRevision((prev) => prev + 1);
+    onReviewed?.();
+  }
   const mark = priced.value == null ? 'No comps mark' : `Comps mark ${formatUsd(priced.value)}`;
   const tone =
     priced.badge === 'live'
@@ -88,14 +110,17 @@ const PriceTruthMark = memo(function PriceTruthMark({
           {priced.comps.length === 0 ? (
             <p className="text-[11px] leading-relaxed text-slate-400">No demo-tape sales for this card.</p>
           ) : (
-            <ul className="space-y-1.5">
+            <ul className="space-y-2">
               {priced.comps.map((comp) => (
-                <li key={`${comp.soldAt}-${comp.price}-${comp.saleType}`} className="flex items-start justify-between gap-3 text-[11px]">
-                  <span className="min-w-0 text-slate-300">
-                    {comp.soldAt.slice(0, 10)} · {SALE_TYPE_LABEL[comp.saleType]} · {comp.venue}
-                    {comp.grader === 'RAW' ? ' · Raw' : ` · ${comp.grader} ${comp.grade ?? ''}`}
-                  </span>
-                  <span className="shrink-0 font-mono text-slate-100">{formatUsd(comp.price)}</span>
+                <li key={saleKey(comp)} className="space-y-1 text-[11px]">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="min-w-0 text-slate-300">
+                      {comp.soldAt.slice(0, 10)} · {SALE_TYPE_LABEL[comp.saleType]} · {comp.venue}
+                      {comp.grader === 'RAW' ? ' · Raw' : ` · ${comp.grader} ${comp.grade ?? ''}`}
+                    </span>
+                    <span className="shrink-0 font-mono text-slate-100">{formatUsd(comp.price)}</span>
+                  </div>
+                  {reviewable && <ReviewButtons comp={comp} onReview={review} />}
                 </li>
               ))}
             </ul>
@@ -103,11 +128,47 @@ const PriceTruthMark = memo(function PriceTruthMark({
           {priced.excludedOutliers.length > 0 && (
             <div>
               <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Outliers removed</p>
-              <ul aria-label="Outliers removed" className="mt-1 space-y-1">
-                {priced.excludedOutliers.map((comp) => (
-                  <li key={`${comp.soldAt}-${comp.price}`} className="flex justify-between text-[11px] text-slate-500">
-                    <span>{comp.soldAt.slice(0, 10)} · {SALE_TYPE_LABEL[comp.saleType]}</span>
-                    <span className="font-mono">{formatUsd(comp.price)}</span>
+              <ul aria-label="Outliers removed" className="mt-1 space-y-2">
+                {priced.excludedOutliers.map((comp) => {
+                  const note = priced.outlierNotes.find((row) => saleKey(row.comp) === saleKey(comp))?.note;
+                  return (
+                    <li key={saleKey(comp)} className="space-y-1 text-[11px] text-slate-500">
+                      <div className="flex justify-between gap-3">
+                        <span>
+                          {comp.soldAt.slice(0, 10)} · {SALE_TYPE_LABEL[comp.saleType]} · {comp.venue}
+                        </span>
+                        <span className="font-mono">{formatUsd(comp.price)}</span>
+                      </div>
+                      {note && <p className="leading-relaxed text-slate-400">{note}</p>}
+                      {reviewable && <ReviewButtons comp={comp} onReview={review} />}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+          {priced.userExcluded.length > 0 && (
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Excluded on this device</p>
+              <ul aria-label="Excluded on this device" className="mt-1 space-y-2">
+                {priced.userExcluded.map((row) => (
+                  <li key={saleKey(row.comp)} className="space-y-1 text-[11px] text-slate-400">
+                    <div className="flex justify-between gap-3">
+                      <span>
+                        {row.comp.soldAt.slice(0, 10)} · {SALE_TYPE_LABEL[row.comp.saleType]} · {row.comp.venue}
+                      </span>
+                      <span className="font-mono">{formatUsd(row.comp.price)}</span>
+                    </div>
+                    <p>{row.note}</p>
+                    {reviewable && (
+                      <button
+                        type="button"
+                        onClick={() => restore(row.comp)}
+                        className="text-[10px] font-black uppercase tracking-widest text-brand-lime"
+                      >
+                        Put back
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -129,5 +190,30 @@ const PriceTruthMark = memo(function PriceTruthMark({
     </div>
   );
 });
+
+function ReviewButtons({
+  comp,
+  onReview,
+}: {
+  comp: SoldComp;
+  onReview: (_comp: SoldComp, _reason: CompReviewReason) => void;
+}) {
+  const day = comp.soldAt.slice(0, 10);
+  return (
+    <div className="flex flex-wrap gap-2">
+      {COMP_REVIEW_REASONS.map((reason) => (
+        <button
+          key={reason}
+          type="button"
+          aria-label={`${COMP_REVIEW_LABEL[reason]}, ${day}`}
+          onClick={() => onReview(comp, reason)}
+          className="rounded-full border border-slate-700 px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-slate-300 hover:border-slate-500"
+        >
+          {COMP_REVIEW_LABEL[reason]}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export default PriceTruthMark;

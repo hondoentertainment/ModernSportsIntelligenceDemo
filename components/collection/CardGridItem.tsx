@@ -24,6 +24,7 @@ import { buildPricingTruthForCard, chipsFromPricingTruth } from '../../lib/prici
 import ValuationProvenanceChips from '../ValuationProvenanceChips';
 import CompsUsedPanel from '../CompsUsedPanel';
 import PriceTruthMark from '../pricing/PriceTruthMark';
+import { tapeCard } from '../../lib/pricing/soldTape/universe';
 import CertVerifiedBadge from '../CertVerifiedBadge';
 import { CardItemActionHandlers, getCardItemActionsForSurface } from './cardItemActions';
 import SwipeableCard from './SwipeableCard';
@@ -283,6 +284,14 @@ const CardGridItem: React.FC<CardGridItemProps> = React.memo(({
               lastKnown={card.currentValue ?? null}
               compact
             />
+            {tapeCard(card.id) && (
+              <a
+                className="mt-2 inline-block text-[10px] font-black uppercase tracking-widest text-brand-lime"
+                href={`#/cards/${encodeURIComponent(card.id)}`}
+              >
+                Sold-comp detail
+              </a>
+            )}
           </div>
         </div>
         {card.pricingRationale && (

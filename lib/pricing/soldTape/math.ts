@@ -3,6 +3,7 @@
  * Tukey fences drop outliers, recency weights the rest, and a thin card
  * falls back to its last known price scaled by that player's index move.
  */
+import { formatUsd } from './format';
 import type { Grader, SoldComp, SoldCompSource } from './schema';
 import { DEMO_COMP_SOURCE, DEMO_COMPS_DISCLOSURE } from './schema';
 
@@ -36,6 +37,35 @@ export interface CardValueQuery {
   grade?: string | null;
   lastKnown?: number | null;
   nowMs?: number;
+  /** Sale keys left out of the mark, combined with on-device review exclusions. */
+  excludeSaleKeys?: readonly string[];
+  /** Skip on-device review exclusions. Explicit `excludeSaleKeys` still apply. */
+  ignoreStoredExclusions?: boolean;
+}
+
+export interface NotedSale {
+  comp: SoldComp;
+  note: string;
+}
+
+export interface LiquidityRead {
+  sales30: number;
+  sales90: number;
+}
+
+export interface ConfidencePart {
+  id: 'count' | 'recency' | 'dispersion' | 'grade';
+  label: string;
+  score: 0 | 0.5 | 1;
+  detail: string;
+}
+
+export interface ConfidenceBreakdown {
+  parts: readonly ConfidencePart[];
+  raw: number;
+  confidence: 1 | 2 | 3 | 4 | 5;
+  fallbackCapped: boolean;
+  summary: string;
 }
 
 export interface CardValue {
@@ -48,6 +78,11 @@ export interface CardValue {
   method: PriceMethod;
   comps: SoldComp[];
   excludedOutliers: SoldComp[];
+  outlierNotes: NotedSale[];
+  /** Sales removed by an on-device comp review. Empty until `getCardValue` applies one. */
+  userExcluded: NotedSale[];
+  confidenceBreakdown: ConfidenceBreakdown;
+  liquidity: LiquidityRead;
   source: SoldCompSource;
   playerIndexMove: number | null;
   asOf: string;
@@ -98,12 +133,14 @@ function isDated(comp: SoldComp, nowMs: number): boolean {
   return ts <= nowMs + FUTURE_SLACK_MS;
 }
 
+const OPEN_FENCE = { lower: Number.NEGATIVE_INFINITY, upper: Number.POSITIVE_INFINITY };
+
 export function splitOutliers(
   comps: readonly SoldComp[],
   nowMs: number,
-): { kept: SoldComp[]; outliers: SoldComp[] } {
+): { kept: SoldComp[]; outliers: SoldComp[]; fences: { lower: number; upper: number } } {
   const usable = comps.filter((comp) => isDated(comp, nowMs));
-  if (usable.length < MIN_COMPS_TO_TRIM) return { kept: usable, outliers: [] };
+  if (usable.length < MIN_COMPS_TO_TRIM) return { kept: usable, outliers: [], fences: OPEN_FENCE };
   const fences = tukeyFences(usable.map((comp) => comp.price));
   const kept: SoldComp[] = [];
   const outliers: SoldComp[] = [];
@@ -111,8 +148,84 @@ export function splitOutliers(
     if (comp.price < fences.lower || comp.price > fences.upper) outliers.push(comp);
     else kept.push(comp);
   }
-  if (kept.length === 0) return { kept: usable, outliers: [] };
-  return { kept, outliers };
+  if (kept.length === 0) return { kept: usable, outliers: [], fences };
+  return { kept, outliers, fences };
+}
+
+/** Plain-language reason a Tukey fence removed a sale. */
+export function whyDropped(price: number, fences: { lower: number; upper: number }): string {
+  if (price > fences.upper && Number.isFinite(fences.upper)) {
+    return `Why dropped: ${formatUsd(price)} is above the Tukey fence at ${formatUsd(fences.upper)} (${TUKEY_MULTIPLIER}× the interquartile range).`;
+  }
+  if (price < fences.lower && Number.isFinite(fences.lower)) {
+    return `Why dropped: ${formatUsd(price)} is below the Tukey fence at ${formatUsd(fences.lower)} (${TUKEY_MULTIPLIER}× the interquartile range).`;
+  }
+  return 'Why dropped: the sale sits outside the Tukey fence.';
+}
+
+export function liquidityFromComps(comps: readonly SoldComp[], nowMs: number): LiquidityRead {
+  let sales30 = 0;
+  let sales90 = 0;
+  for (const comp of comps) {
+    const age = ageDays(comp.soldAt, nowMs);
+    if (age == null) continue;
+    if (age <= STALE_AFTER_DAYS) sales90 += 1;
+    if (age <= RECENCY_HALF_LIFE_DAYS) sales30 += 1;
+  }
+  return { sales30, sales90 };
+}
+
+export function explainConfidence(input: PriceSignals & { fallback: boolean }): ConfidenceBreakdown {
+  const count = halfOrFull(input.compCount >= COUNT_FULL_AT, input.compCount >= COUNT_HALF_AT);
+  const age = input.newestAgeDays;
+  const recency = halfOrFull(age != null && age <= RECENCY_HALF_LIFE_DAYS, age != null && age <= STALE_AFTER_DAYS);
+  const dispersion = halfOrFull(
+    input.dispersion != null && input.dispersion <= DISPERSION_FULL_AT,
+    input.dispersion != null && input.dispersion <= DISPERSION_HALF_AT,
+  );
+  const grade = halfOrFull(input.gradeMatch >= 0.999, input.gradeMatch >= GRADE_HALF_AT);
+  const raw = 1 + count + recency + dispersion + grade;
+  const rounded = Math.round(raw);
+  const clamped = Math.min(5, Math.max(1, rounded)) as 1 | 2 | 3 | 4 | 5;
+  const fallbackCapped = input.fallback && clamped > FALLBACK_CONFIDENCE_CAP;
+  const confidence = (input.fallback ? Math.min(clamped, FALLBACK_CONFIDENCE_CAP) : clamped) as 1 | 2 | 3 | 4 | 5;
+  const parts: ConfidencePart[] = [
+    {
+      id: 'count',
+      label: 'Comp count',
+      score: count,
+      detail: `${input.compCount} kept sales. Full credit at ${COUNT_FULL_AT} or more, half credit at ${COUNT_HALF_AT} or more.`,
+    },
+    {
+      id: 'recency',
+      label: 'Recency',
+      score: recency,
+      detail:
+        age == null
+          ? 'No dated kept sale.'
+          : `Newest kept sale is ${Math.round(age)} days old. Full credit within ${RECENCY_HALF_LIFE_DAYS} days, half credit within ${STALE_AFTER_DAYS} days.`,
+    },
+    {
+      id: 'dispersion',
+      label: 'Dispersion',
+      score: dispersion,
+      detail:
+        input.dispersion == null
+          ? 'Not enough kept sales to measure dispersion.'
+          : `Coefficient of variation is ${input.dispersion.toFixed(2)}. Full credit at or under ${DISPERSION_FULL_AT}, half credit at or under ${DISPERSION_HALF_AT}.`,
+    },
+    {
+      id: 'grade',
+      label: 'Grade match',
+      score: grade,
+      detail: `Grade match is ${Math.round(input.gradeMatch * 100)}%. Full credit when every kept sale matches, half credit at ${Math.round(GRADE_HALF_AT * 100)}% or more.`,
+    },
+  ];
+  const formula = `1 + ${count} + ${recency} + ${dispersion} + ${grade} = ${raw}, rounded to ${rounded}.`;
+  const summary = fallbackCapped
+    ? `${formula} A fallback mark is capped at ${FALLBACK_CONFIDENCE_CAP}, so the score is ${confidence}.`
+    : `${formula} The score is ${confidence} of 5.`;
+  return { parts, raw, confidence, fallbackCapped, summary };
 }
 
 export function weightedMedian(points: readonly { price: number; weight: number }[]): number | null {
@@ -143,21 +256,7 @@ function halfOrFull(full: boolean, half: boolean): 0 | 0.5 | 1 {
 }
 
 export function confidenceFromSignals(input: PriceSignals & { fallback: boolean }): 1 | 2 | 3 | 4 | 5 {
-  const count = halfOrFull(input.compCount >= COUNT_FULL_AT, input.compCount >= COUNT_HALF_AT);
-  const age = input.newestAgeDays;
-  const recency = halfOrFull(
-    age != null && age <= RECENCY_HALF_LIFE_DAYS,
-    age != null && age <= STALE_AFTER_DAYS,
-  );
-  const dispersion = halfOrFull(
-    input.dispersion != null && input.dispersion <= DISPERSION_FULL_AT,
-    input.dispersion != null && input.dispersion <= DISPERSION_HALF_AT,
-  );
-  const grade = halfOrFull(input.gradeMatch >= 0.999, input.gradeMatch >= GRADE_HALF_AT);
-  const raw = Math.round(1 + count + recency + dispersion + grade);
-  const clamped = Math.min(5, Math.max(1, raw)) as 1 | 2 | 3 | 4 | 5;
-  if (!input.fallback) return clamped;
-  return Math.min(clamped, FALLBACK_CONFIDENCE_CAP) as 1 | 2;
+  return explainConfidence(input).confidence;
 }
 
 /**
@@ -251,7 +350,7 @@ export function priceFromComps(comps: readonly SoldComp[], query: CardValueQuery
   const grader = query.grader === undefined ? (identity?.grader ?? null) : query.grader;
   const grade = query.grade === undefined ? (identity?.grade ?? null) : query.grade;
   const gradeRequested = query.grader !== undefined || identity != null;
-  const { kept, outliers } = splitOutliers(mine, nowMs);
+  const { kept, outliers, fences } = splitOutliers(mine, nowMs);
   const sortedKept = [...kept].sort(byDate);
   const newest = sortedKept[sortedKept.length - 1];
   const newestAgeDays = newest ? ageDays(newest.soldAt, nowMs) : null;
@@ -268,22 +367,28 @@ export function priceFromComps(comps: readonly SoldComp[], query: CardValueQuery
     gradeMatch,
   };
 
+  const sortedOutliers = [...outliers].sort(byDate);
   const base = {
     cardId: query.cardId,
     signals,
     ...badge,
     comps: [...sortedKept].reverse(),
-    excludedOutliers: [...outliers].sort(byDate),
+    excludedOutliers: sortedOutliers,
+    outlierNotes: sortedOutliers.map((comp) => ({ comp, note: whyDropped(comp.price, fences) })),
+    userExcluded: [] as NotedSale[],
+    liquidity: liquidityFromComps(sortedKept, nowMs),
     source,
     asOf: new Date(nowMs).toISOString(),
   };
 
   if (sortedKept.length >= 2) {
     const value = weightedMedian(sortedKept.map((comp) => ({ price: comp.price, weight: recencyWeight(comp.soldAt, nowMs) })));
+    const confidenceBreakdown = explainConfidence({ ...signals, fallback: false });
     return {
       ...base,
       value: value == null ? null : roundMoney(value),
-      confidence: confidenceFromSignals({ ...signals, fallback: false }),
+      confidence: confidenceBreakdown.confidence,
+      confidenceBreakdown,
       method: value == null ? 'unavailable' : 'weighted-comps',
       playerIndexMove: null,
       disclosure: methodDisclosure(value == null ? 'unavailable' : 'weighted-comps', false, source),
@@ -294,10 +399,12 @@ export function priceFromComps(comps: readonly SoldComp[], query: CardValueQuery
   const lastKnown = query.lastKnown != null && query.lastKnown > 0 ? query.lastKnown : printed;
   const move = playerIndexMove(comps, player, query.cardId, nowMs);
   if (lastKnown == null) {
+    const confidenceBreakdown = explainConfidence({ ...signals, fallback: true });
     return {
       ...base,
       value: null,
-      confidence: confidenceFromSignals({ ...signals, fallback: true }),
+      confidence: confidenceBreakdown.confidence,
+      confidenceBreakdown,
       method: 'unavailable',
       playerIndexMove: move,
       disclosure: methodDisclosure('unavailable', false, source),
@@ -305,10 +412,12 @@ export function priceFromComps(comps: readonly SoldComp[], query: CardValueQuery
   }
   const scaled = move != null;
   const value = roundMoney(lastKnown * (1 + (move ?? 0)));
+  const confidenceBreakdown = explainConfidence({ ...signals, fallback: true });
   return {
     ...base,
     value,
-    confidence: confidenceFromSignals({ ...signals, fallback: true }),
+    confidence: confidenceBreakdown.confidence,
+    confidenceBreakdown,
     method: 'index-scaled-fallback',
     playerIndexMove: move,
     disclosure: methodDisclosure('index-scaled-fallback', scaled, source),

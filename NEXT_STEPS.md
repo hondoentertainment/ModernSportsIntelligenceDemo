@@ -1053,3 +1053,7 @@ upgrade** — `npm ci` will refuse the engine constraint.
 | Labs boundary                 | `lib/productionLaunch.ts`                                                           |
 | Forward roadmap (post Wave-5) | `plans/PRODUCT_ROADMAP_2026Q4.md`                                                   |
 | Feature inventory vs catalog  | `plans/FEATURE_ROADMAP_REVIEW.md`                                                   |
+
+## Card detail truth — demo tape (Wave C)
+
+`/cards` filters the seeded tape by grade, sale count, a sale in the past month, sport, and price, and shows how many cards match. `/cards/:cardId` adds a sold-comp chart (kept vs dropped), an other-grade ladder, demo pop count / pop higher / total pop, a demo pop trend and gem rate, liquidity over 30 and 90 days, a grading-ROI read with a disclosed $25 demo fee, and the 1–5 confidence breakdown. A sale can be marked wrong card, wrong parallel, or wrong grade. That exclusion stays on this device and `getCardValue(cardId)` prices the mark without it. The public signature is unchanged: the second argument stays optional, and a device with no review rows returns the same mark as before. Copy stays on the demo tape and does not claim live Sports Card Investor, Market Movers, or Card Ladder parity. No `VITE_FF_REAL_*` flip.

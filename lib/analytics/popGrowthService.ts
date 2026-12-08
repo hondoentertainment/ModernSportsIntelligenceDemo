@@ -1,6 +1,15 @@
 import { store } from '../dal/syncStore';
 import { CardInventory } from '../../types';
 
+/** Shape of the seeded pop census. Passed in so this service does not import the tape. */
+export interface TapePopCensus {
+  popAtGrade: number;
+  popHigher: number;
+  totalPop: number;
+  gemRate: number;
+  trend: readonly { month: string; totalPop: number; gemRate: number }[];
+}
+
 // ---- Types ----
 
 export interface PopSnapshot {
@@ -114,9 +123,74 @@ function saveStoredData(data: StoredPopData[]): void {
   store.set(STORAGE_KEY, data);
 }
 
+const seededTapeSnapshots = new Map<string, PopSnapshot[]>();
+
+function snapshotsFromTapePop(pop: TapePopCensus): PopSnapshot[] {
+  const months = pop.trend;
+  if (months.length === 0) return [];
+  const end = new Date(`${months[months.length - 1]?.month ?? '2026-11'}-15T00:00:00.000Z`);
+  const snapshots: PopSnapshot[] = [];
+  for (let week = 0; week < WEEKS_IN_YEAR; week += 1) {
+    const t = WEEKS_IN_YEAR === 1 ? 0 : week / (WEEKS_IN_YEAR - 1);
+    const pos = t * Math.max(months.length - 1, 0);
+    const lo = Math.floor(pos);
+    const hi = Math.min(months.length - 1, lo + 1);
+    const frac = pos - lo;
+    const low = months[lo];
+    const high = months[hi] ?? low;
+    const total = Math.round((low?.totalPop ?? 0) * (1 - frac) + (high?.totalPop ?? 0) * frac);
+    const gem = (low?.gemRate ?? 0) * (1 - frac) + (high?.gemRate ?? 0) * frac;
+    const psa10 = Math.min(total, Math.round(total * (gem / 100)));
+    const rest = total - psa10;
+    const psa7 = Math.floor(rest * 0.42);
+    const psa8 = Math.floor(rest * 0.33);
+    const psa9 = rest - psa7 - psa8;
+    const weekDate = new Date(end.getTime() - (WEEKS_IN_YEAR - 1 - week) * 7 * 24 * 60 * 60 * 1000);
+    snapshots.push({
+      weekIndex: week,
+      date: weekDate.toISOString().slice(0, 10),
+      grades: { 'PSA 7': psa7, 'PSA 8': psa8, 'PSA 9': psa9, 'PSA 10': psa10 },
+      totalPop: psa7 + psa8 + psa9 + psa10,
+    });
+  }
+  return snapshots;
+}
+
+export interface TapeScarcity {
+  popAtGrade: number;
+  popHigher: number;
+  totalPop: number;
+  gemRate: number;
+  gemRateTrend: GemRateData['gemRateTrend'];
+  popTrend: TapePopCensus['trend'];
+  disclosure: string;
+}
+
+/**
+ * Census numbers from the caller, with gem rate and trend from this service.
+ * Seeds pop history for this card so the growth widget reads the same demo series.
+ */
+export function tapeScarcity(card: CardInventory, census: TapePopCensus): TapeScarcity {
+  seededTapeSnapshots.set(card.id, snapshotsFromTapePop(census));
+  const gem = getGemRateData(card);
+  return {
+    popAtGrade: census.popAtGrade,
+    popHigher: census.popHigher,
+    totalPop: census.totalPop,
+    gemRate: gem.gemRate,
+    gemRateTrend: gem.gemRateTrend,
+    popTrend: census.trend,
+    disclosure:
+      'Demo population, pop trend, and gem rate from the seeded tape. Not a PSA or BGS census and not a live Card Ladder report.',
+  };
+}
+
 // ---- Pop History Generation ----
 
 export function generatePopHistory(card: CardInventory): PopSnapshot[] {
+  const seeded = seededTapeSnapshots.get(card.id);
+  if (seeded) return seeded;
+
   // Check cache first
   const stored = loadStoredData();
   const existing = stored.find(d => d.cardId === card.id);

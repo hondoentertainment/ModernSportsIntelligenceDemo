@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEMO_SYNTHETIC_SOURCE } from '../../lib/analytics/priceHistory';
 import {
   readCardHedge,
@@ -22,9 +22,17 @@ import {
   weightedMedian,
 } from '../../lib/pricing/soldTape/math';
 import { DEMO_COMP_SOURCE, soldCompSchema, type SoldComp } from '../../lib/pricing/soldTape/schema';
+import { browseTape, filterTape } from '../../lib/pricing/soldTape/browse';
+import { clearCompReviews, excludeSale, saleKey } from '../../lib/pricing/soldTape/exclusions';
+import { gradingRoi } from '../../lib/pricing/soldTape/grades';
+import { byGrade, popDemo } from '../../lib/pricing/soldTape/universe';
 import { getCardValue } from '../../lib/pricing/getCardValue';
 
 const NOW = Date.parse('2026-12-01T00:00:00.000Z');
+
+beforeEach(() => {
+  clearCompReviews();
+});
 
 function readSrc(relativePath: string): string {
   return readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), 'utf8');
@@ -194,5 +202,81 @@ describe('comps indexes and market pulse', () => {
     expect(gap.overlap).toHaveLength(0);
     expect(gap.copy).toMatch(/demo tape/i);
     expect(gap.copy).toMatch(/not a live/i);
+  });
+});
+
+describe('card detail truth', () => {
+  it('explains a dropped outlier and prices Riley without a reviewed sale', () => {
+    const riley = getCardValue('11', { nowMs: NOW });
+    expect(riley.outlierNotes.some((row) => /why dropped/i.test(row.note) && /tukey/i.test(row.note))).toBe(true);
+    expect(riley.liquidity.sales30).toBe(1);
+    expect(riley.liquidity.sales90).toBe(2);
+    expect(riley.confidenceBreakdown.confidence).toBe(riley.confidence);
+    expect(riley.confidenceBreakdown.parts.map((part) => part.id)).toEqual(['count', 'recency', 'dispersion', 'grade']);
+    expect(riley.userExcluded).toHaveLength(0);
+
+    const newest = riley.comps[0];
+    expect(newest).toBeTruthy();
+    if (!newest) return;
+    excludeSale({ key: saleKey(newest), cardId: '11', reason: 'wrong_parallel' });
+    const without = getCardValue('11', { nowMs: NOW });
+    expect(without.value).not.toBe(riley.value);
+    expect(without.userExcluded[0]?.note).toMatch(/wrong parallel/i);
+    expect(without.comps.some((row) => saleKey(row) === saleKey(newest))).toBe(false);
+
+    const ignored = getCardValue('11', { nowMs: NOW, ignoreStoredExclusions: true });
+    expect(ignored.value).toBe(riley.value);
+    expect(getCardValue('11', { nowMs: NOW, excludeSaleKeys: [saleKey(newest)], ignoreStoredExclusions: true }).value).toBe(without.value);
+  });
+
+  it('keeps a one-argument getCardValue call and adds grade and pop demo data', () => {
+    expect(getCardValue('11').value).not.toBeNull();
+    const ladder = byGrade('11');
+    expect(ladder.some((rung) => rung.grader === 'PSA' && rung.held)).toBe(true);
+    expect(ladder.some((rung) => rung.grader === 'BGS')).toBe(true);
+    expect(ladder.some((rung) => rung.grader === 'SGC')).toBe(true);
+    expect(ladder.some((rung) => rung.grader === 'RAW')).toBe(true);
+    const pop = popDemo('11');
+    expect(pop).not.toBeNull();
+    expect(pop && pop.popAtGrade).toBeGreaterThan(0);
+    expect(pop && pop.popHigher).toBeGreaterThan(0);
+    expect(pop && pop.popAtGrade + pop.popHigher).toBeLessThanOrEqual(pop.totalPop);
+    expect(pop?.trend).toHaveLength(6);
+    const roi = gradingRoi('11');
+    expect(roi.fee).toBe(25);
+    expect(roi.netToGem).not.toBeNull();
+    expect(roi.disclosure).toMatch(/demo/i);
+    expect(roi.disclosure).not.toMatch(/live market movers parity/i);
+  });
+
+  it('filters the card list by sport and counts the rows', () => {
+    const rows = browseTape(NOW);
+    const football = filterTape(rows, {
+      sport: 'Football',
+      grade: 'all',
+      sales: 'any',
+      pastMonth: 'all',
+      price: 'any',
+    });
+    expect(football.length).toBeGreaterThan(0);
+    expect(football.length).toBeLessThan(rows.length);
+    expect(football.every((row) => row.card.sport === 'Football')).toBe(true);
+    const past = filterTape(rows, {
+      sport: 'all',
+      grade: 'all',
+      sales: 'any',
+      pastMonth: 'past',
+      price: 'any',
+    });
+    expect(past.some((row) => row.card.cardId === '11')).toBe(true);
+    expect(past.some((row) => row.card.cardId === 'idx-thin')).toBe(false);
+  });
+
+  it('keeps recharts out of the card detail and sold-comp chart modules', () => {
+    expect(readSrc('../../pages/CardPriceDetail.tsx')).toMatch(/PortfolioSeriesChart/);
+    expect(readSrc('../../pages/CardPriceDetail.tsx')).not.toMatch(/from 'recharts'/);
+    expect(readSrc('../../components/pricing/SoldCompChart.tsx')).not.toMatch(/from 'recharts'/);
+    expect(readSrc('../../components/PortfolioSeriesChart.tsx')).toMatch(/SoldCompSeriesChart/);
+    expect(readSrc('../../lib/pricing/soldTape/exclusions.ts')).not.toMatch(/localStorage/);
   });
 });

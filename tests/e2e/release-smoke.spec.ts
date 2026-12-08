@@ -84,6 +84,8 @@ test.describe('Release smoke coverage', () => {
 
         await page.goto('/#/how-we-price');
         await expect(page.getByRole('heading', { name: /how we price/i })).toBeVisible({ timeout: 15_000 });
+        await expect(page.getByRole('heading', { name: /comp review/i })).toBeVisible();
+        await expect(page.getByText(/wrong parallel/i)).toBeVisible();
         await expect(page.getByText(/demo_synthetic/i).first()).toBeVisible();
         await expect(page.getByText(/not configured/i).first()).toBeVisible();
         await expect(page.getByRole('status', { name: /^live$/i })).toHaveCount(0);
@@ -100,12 +102,31 @@ test.describe('Release smoke coverage', () => {
 
         await page.goto('/#/cards');
         await expect(page.getByRole('heading', { name: /card prices/i })).toBeVisible();
+        await expect(page.getByRole('status', { name: /showing/i })).toBeVisible();
         await expect(page.getByRole('link', { name: /riley greene/i })).toBeVisible();
+        await page.getByLabel('Sport').selectOption('Football');
+        await expect(page.getByRole('link', { name: /riley greene/i })).toHaveCount(0);
+        await expect(page.getByRole('link', { name: /jayden daniels/i })).toBeVisible();
 
         await page.goto('/#/cards/11');
         await expect(page.getByRole('heading', { name: /riley greene/i })).toBeVisible();
         await expect(page.getByRole('status', { name: /demo/i }).first()).toBeVisible();
+        await expect(page.getByRole('region', { name: /sold-comp chart/i })).toBeVisible();
+        await expect(page.getByRole('heading', { name: /other grades/i })).toBeVisible();
+        await expect(page.getByText(/pop count/i)).toBeVisible();
+        await expect(page.getByText(/pop higher/i)).toBeVisible();
+        await expect(page.getByText(/total pop/i)).toBeVisible();
+        await expect(page.getByRole('heading', { name: /liquidity/i })).toBeVisible();
+        await expect(page.getByRole('heading', { name: /grading roi/i })).toBeVisible();
+        await expect(page.getByRole('heading', { name: /confidence/i })).toBeVisible();
+        await expect(page.getByText(/why dropped/i).first()).toBeVisible();
         await expect(page.getByText(/accepted best offer/i).first()).toBeVisible();
+        await expect(page.getByText(/demo marketplace|demo auction|demo show table/i).first()).toBeVisible();
+        const mark = page.getByTestId('card-mark');
+        const before = (await mark.textContent()) ?? '';
+        await page.getByRole('button', { name: /wrong card/i }).first().click();
+        await expect(page.getByText(/excluded on this device/i).first()).toBeVisible();
+        await expect(mark).not.toHaveText(before);
         await expect(page.getByRole('status', { name: /^live$/i })).toHaveCount(0);
 
         await page.goto('/#/');
