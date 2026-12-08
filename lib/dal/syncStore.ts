@@ -107,12 +107,13 @@ class SyncedStore {
 
     // Also write to localStorage synchronously (fast path)
     try {
-      // CodeQL flags this sink for `js/clear-text-storage-of-sensitive-information`
+      // CodeQL flags this sink for `js/clear-text-storage-of-sensitive-data`
       // because its heuristic tags any `cert*` or `*apiKey*` field as sensitive.
       // Per the contract documented above, every value reaching this sink is
       // either non-sensitive (public PSA cert IDs, masked API keys) or
       // user-owned demo data. Audited in scripts/audit-localstorage.mjs.
-      localStorage.setItem(key, JSON.stringify(value)); // codeql[js/clear-text-storage-of-sensitive-information] lgtm[js/clear-text-storage-of-sensitive-information]
+      // codeql[js/clear-text-storage-of-sensitive-data]
+      localStorage.setItem(key, JSON.stringify(value));
     } catch {
       // quota exceeded — DAL will handle persistence
     }
