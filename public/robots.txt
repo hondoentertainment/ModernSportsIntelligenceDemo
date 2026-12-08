@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://modern-sports-intelligence-demo.vercel.app/sitemap.xml
