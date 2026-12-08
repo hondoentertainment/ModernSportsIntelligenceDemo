@@ -138,7 +138,7 @@ const CollectionCsvPanel: React.FC<Props> = ({ inventory, onApply }) => {
           <p className="text-xs text-slate-500">Import stays on the demo book in this browser.</p>
         )}
       </div>
-      {preview && !preview.error && (
+      {preview && preview.headers.length > 0 && (
         <div className="mt-4 space-y-3">
           <p className="text-xs font-bold uppercase tracking-widest text-brand-lime">{CSV_SOURCE_LABEL[preview.source]}</p>
           <fieldset className="grid gap-2 sm:grid-cols-2">
@@ -160,6 +160,8 @@ const CollectionCsvPanel: React.FC<Props> = ({ inventory, onApply }) => {
               </label>
             ))}
           </fieldset>
+          {preview.error ? null : (
+          <>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-300">
               <caption className="sr-only">Import preview with duplicate detection and match confidence</caption>
@@ -194,6 +196,8 @@ const CollectionCsvPanel: React.FC<Props> = ({ inventory, onApply }) => {
           >
             Import {preview.ready} rows
           </button>
+          </>
+          )}
         </div>
       )}
       {message && <p className="mt-2 text-xs text-emerald-300" role="status">{message}</p>}

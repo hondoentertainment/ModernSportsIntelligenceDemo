@@ -280,18 +280,44 @@ function inferredYear(explicit: string, setName: string, player: string): number
   return year >= 1900 && year <= 2100 ? year : null;
 }
 
+/** A fuzzy update needs this score. A shared player, year, and number is not enough. */
+export const DUPLICATE_MATCH_AT = 96;
+
+function gradeKey(value: string | undefined): { company: string; number: string } {
+  const text = normToken(value ?? '');
+  return {
+    company: text.replace(/\d+(?:\.\d+)?/g, '').trim(),
+    number: text.match(/\d+(?:\.\d+)?/)?.[0] ?? '',
+  };
+}
+
+function gradesCompatible(left: string | undefined, right: string | undefined): boolean {
+  const a = gradeKey(left);
+  const b = gradeKey(right);
+  if (!a.number || !b.number) return true;
+  if (a.number !== b.number) return false;
+  if (a.company && b.company && a.company !== b.company) return false;
+  return true;
+}
+
+function setsCompatible(left: string, right: string): boolean {
+  const a = normToken(left);
+  const b = normToken(right);
+  if (!a || !b) return false;
+  return a === b || a.includes(b) || b.includes(a);
+}
+
 export function matchConfidence(
-  candidate: { player: string; year: number | null; cardNumber: string; set: string },
-  card: { player: string; year: number; cardNumber: string; set: string },
+  candidate: { player: string; year: number | null; cardNumber: string; set: string; grade?: string },
+  card: { player: string; year: number; cardNumber: string; set: string; grade?: string },
 ): number {
   if (!candidate.player || normToken(candidate.player) !== normToken(card.player)) return 0;
   const yearOk = candidate.year != null && candidate.year === card.year;
   const numberOk = Boolean(candidate.cardNumber) && normToken(candidate.cardNumber) === normToken(card.cardNumber);
   if (!yearOk || !numberOk) return 0;
-  const left = normToken(candidate.set);
-  const right = normToken(card.set);
-  const setOk = Boolean(left && right) && (left === right || left.includes(right) || right.includes(left));
-  return setOk ? 96 : 80;
+  if (!setsCompatible(candidate.set, card.set)) return 0;
+  if (!gradesCompatible(candidate.grade, card.grade)) return 0;
+  return DUPLICATE_MATCH_AT;
 }
 
 function uniqueId(used: Set<string>, player: string, year: number): string {
@@ -372,13 +398,16 @@ export function previewCollectionCsv(
       : setName;
     const year = inferredYear(cell('year'), set, player);
     const cardNumber = cell('cardNumber').slice(0, 20);
+    const grade = cell('grade').slice(0, 24);
+    const rowId = cell('id').slice(0, 80);
     const purchasePrice = money(cell('purchasePrice'));
     const purchaseDate = cell('purchaseDate');
     const valid = Boolean(player) && year != null && purchasePrice != null && /^\d{4}-\d{2}-\d{2}$/.test(purchaseDate);
-    const identity = valid
+    const knownId = rowId ? seen.find((card) => card.id === rowId) : undefined;
+    const identity = valid && !rowId
       ? seen
-          .map((card) => ({ card, confidence: matchConfidence({ player, year, cardNumber, set }, card) }))
-          .filter((row) => row.confidence >= 80)
+          .map((card) => ({ card, confidence: matchConfidence({ player, year, cardNumber, set, grade }, card) }))
+          .filter((row) => row.confidence >= DUPLICATE_MATCH_AT)
           .sort((a, b) => b.confidence - a.confidence)[0]
       : undefined;
     if (!valid) {
@@ -395,17 +424,19 @@ export function previewCollectionCsv(
       });
       return;
     }
-    if (identity) {
+    if (knownId || identity) {
       previewRows.push({
         line: offset + 2,
         player,
         year,
         set,
         cardNumber,
-        confidence: identity.confidence,
+        confidence: knownId ? 100 : (identity?.confidence ?? 0),
         duplicate: true,
         action: 'update',
-        note: 'Matches a card already in this book or earlier in the file.',
+        note: knownId
+          ? 'Matches the same id already in this book.'
+          : 'Matches a card already in this book or earlier in the file.',
       });
       return;
     }
@@ -422,12 +453,13 @@ export function previewCollectionCsv(
       note: 'New row.',
     });
     seen.push({
-      id: `preview-${offset}`,
+      id: rowId || `preview-${offset}`,
       player,
       year,
       manufacturer: 'Unknown',
       cardNumber,
       set,
+      grade: grade || undefined,
       sport: 'Baseball',
       league: 'MLB',
       isAutographed: false,
@@ -560,13 +592,19 @@ export function applyCollectionCsv(existing: CardInventory[], text: string, mapp
       patch.isGraded = importedGrade.graded;
       if (importedGrade.company) patch.gradingCompany = importedGrade.company;
     }
-    const id = cell('id');
+    const id = cell('id').slice(0, 80);
     const found = id ? byId.get(id) : undefined;
-    const identity = found
-      ? null
+    const identity = found || id
+      ? undefined
       : [...byId.values()]
-          .map((card) => ({ card, confidence: matchConfidence({ player, year, cardNumber: patch.cardNumber || '', set }, card) }))
-          .filter((row) => row.confidence >= 80)
+          .map((card) => ({
+            card,
+            confidence: matchConfidence(
+              { player, year, cardNumber: patch.cardNumber || '', set, grade: patch.grade },
+              card,
+            ),
+          }))
+          .filter((row) => row.confidence >= DUPLICATE_MATCH_AT)
           .sort((a, b) => b.confidence - a.confidence)[0];
     if (found) {
       byId.set(id, { ...found, ...patch });
