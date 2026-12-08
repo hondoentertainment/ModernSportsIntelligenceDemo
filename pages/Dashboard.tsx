@@ -92,6 +92,7 @@ import {
 } from '../lib/utils/valuationProvenance.ts';
 import { preferredValueForCard } from '../lib/pricing/compConsensus.ts';
 import { buildPricingTruthForCard, chipsFromPricingTruth } from '../lib/pricing/pricingTruth';
+import PriceTruthMark from '../components/pricing/PriceTruthMark';
 import ValuationProvenanceChips from '../components/ValuationProvenanceChips';
 import { trackCoverageHealthTransition, visitorCoverageAnnouncement } from '../lib/utils/valuationCoverageAlerts.ts';
 import { isActiveDemoSession } from '../lib/demoSession';
@@ -107,6 +108,7 @@ const SeasonalWindowRail = lazy(() => import('../components/SeasonalWindowRail.t
 const PortfolioConcentrationRail = lazy(() => import('../components/PortfolioConcentrationRail.tsx'));
 const RatioIntelligenceRail = lazy(() => import('../components/RatioIntelligenceRail.tsx'));
 const PortfolioMoversRail = lazy(() => import('../components/PortfolioMoversRail.tsx'));
+const PortfolioIndexCompare = lazy(() => import('../components/pricing/PortfolioIndexCompare.tsx'));
 const PortfolioInsightsPanel = lazy(() => import('../components/PortfolioInsightsPanel.tsx'));
 const SellTradePlannerPanel = lazy(() => import('../components/SellTradePlannerPanel.tsx'));
 const DealFinderLiteRail = lazy(() => import('../components/DealFinderLiteRail.tsx'));
@@ -440,6 +442,7 @@ const Dashboard: React.FC = () => {
               <RatioIntelligenceRail inventory={inventory} />
               <PortfolioMoversRail inventory={inventory} />
               <PortfolioMoversRail inventory={inventory} favoriteIds={favoriteIds} compact />
+              <PortfolioIndexCompare inventory={inventory} />
               <DealFinderLiteRail inventory={inventory} targets={targets} />
               <MarketPulseRail inventory={inventory} />
               <AdjacentHobbyMarketsRail compact />
@@ -1454,6 +1457,14 @@ const Dashboard: React.FC = () => {
                         lowLiquidityLabel={truthChips.lowLiquidityLabel}
                         compsCount={truthChips.compsCount}
                         title={truthChips.title}
+                      />
+                      <PriceTruthMark
+                        cardId={card.id}
+                        player={card.player}
+                        grader={card.isGraded ? (card.gradingCompany ?? 'Other') : 'RAW'}
+                        grade={card.isGraded ? (card.grade ?? null) : null}
+                        lastKnown={displayNav ?? null}
+                        compact
                       />
                     </div>
                   </div>

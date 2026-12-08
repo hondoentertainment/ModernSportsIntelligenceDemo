@@ -17,6 +17,7 @@ import { compsUsedForPreferred, preferredValuationForTarget } from '../lib/prici
 import { buildPricingTruthForTarget, chipsFromPricingTruth } from '../lib/pricing/pricingTruth';
 import ValuationProvenanceChips from './ValuationProvenanceChips';
 import CompsUsedPanel from './CompsUsedPanel';
+import PriceTruthMark from './pricing/PriceTruthMark';
 
 interface WatchlistPriceCardProps {
     target: TargetWatchlist;
@@ -135,6 +136,12 @@ const WatchlistPriceCard: React.FC<WatchlistPriceCardProps> = ({ target, onDelet
                             title={truthChips.title}
                         />
                         <CompsUsedPanel compact view={compsUsedForPreferred(preferred, target.salesData)} />
+                        <PriceTruthMark
+                          cardId={target.id}
+                          player={target.player}
+                          lastKnown={displayMarket ?? null}
+                          compact
+                        />
                     </div>
                 </div>
 

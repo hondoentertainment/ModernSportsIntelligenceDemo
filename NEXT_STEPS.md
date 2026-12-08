@@ -18,6 +18,26 @@ MSI's **Bloomberg terminal core** is engineering-complete: consensus ledger acro
 
 **Still do not claim live Market Movers / SCI Pulse parity** before eBay is live. `npm run ops:check-real-data` is a readiness check for the owner after keys exist. Do not flip `VITE_FF_REAL_*` from an engineering PR.
 
+## Pricing trust and indexes — demo tape
+
+Sold comps, the 1–5 confidence score, and the indexes read a seeded `demo_synthetic` tape through `getCardValue(cardId)` in `lib/pricing/getCardValue.ts`. Collection, watchlist, the card list (`/cards`) and a card (`/cards/11`), dashboard movers, `/indexes`, and `/market-pulse` call that function. eBay Browse stays active listings only. This is not live Market Movers, Sports Card Investor, or Card Ladder parity.
+
+| Piece         | Where                                                     | Honest limit                                                                                                                                                                                                                        |
+| ------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Comps adapter | `lib/pricing/soldTape`, `api/pricing/soldComps.ts`        | The demo adapter returns the seeded tape. eBay Marketplace Insights and Card Hedge return `not_configured` and do not call the network.                                                                                             |
+| Price truth   | Collection, watchlist, `/cards`, dashboard movers         | Confidence uses comp count, recency, dispersion, and grade match. The badge on this tape is Demo, or Demo · stale. Live is not shown.                                                                                               |
+| Indexes       | `/indexes`, `/market-pulse`, dashboard portfolio-vs-index | Player, NBA rookies, NFL QBs, vintage baseball, and a custom basket. The portfolio line reuses the local index-beat and equal-share copy, then adds the comps-tape gap. Pokemon stays off because the catalog has no Pokemon sport. |
+
+**What flips live when a comps source is connected (owner, not an engineering PR):**
+
+1. Put `EBAY_MARKETPLACE_INSIGHTS_KEY` or `CARD_HEDGE_API_KEY` in the server environment only. Do not add a `VITE_` key and do not commit a secret.
+2. Implement the fetch in `api/pricing/soldComps.ts` for that source. Map the payload into the sold-comp schema: card id, grade and grader, price, date, venue, sale type (including accepted best offer), and source.
+3. Point `getCardValue` at that server route instead of the demo adapter. The screens stay the same.
+4. The badge can read Live only for that non-demo source when the newest kept sale is inside 90 days. `demo_synthetic` stays Demo. Do not flip `VITE_FF_REAL_*`.
+5. No new migration shipped with this desk. A stored comps table, if you add one later, is applied by the owner.
+
+Copy does not claim a live Market Movers or Card Ladder tape.
+
 ## Local card-show loop — shipped (2026-10-12 → 2026-10-13)
 
 Owner direction (2026-10-12): local card-show discovery and buying-opportunity surfacing are a **headline** of the platform, and eng-safe daily builds continue toward a complete collector loop on demo/stale tape — deeper than Sports Card Investor / Market Movers on the local book. **[#77](https://github.com/hondoentertainment/ModernSportsIntelligenceDemo/issues/77) stays the only path to live tape.** That override replaces the older “if #77 slips, do not invent a new product wave” line. It does not authorize secrets, `VITE_FF_REAL_*` flips, applying `00012` or `00013`, new Labs pages, or live-listings copy. `00011` is already applied.

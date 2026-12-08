@@ -23,6 +23,7 @@ import { compsUsedForPreferred, preferredValuationForCard } from '../../lib/pric
 import { buildPricingTruthForCard, chipsFromPricingTruth } from '../../lib/pricing/pricingTruth';
 import ValuationProvenanceChips from '../ValuationProvenanceChips';
 import CompsUsedPanel from '../CompsUsedPanel';
+import PriceTruthMark from '../pricing/PriceTruthMark';
 import CertVerifiedBadge from '../CertVerifiedBadge';
 import { CardItemActionHandlers, getCardItemActionsForSurface } from './cardItemActions';
 import SwipeableCard from './SwipeableCard';
@@ -274,6 +275,14 @@ const CardGridItem: React.FC<CardGridItemProps> = React.memo(({
               title={truthChips.title}
             />
             <CompsUsedPanel compact view={compsUsedForPreferred(preferred, card.salesData)} />
+            <PriceTruthMark
+              cardId={card.id}
+              player={card.player}
+              grader={card.isGraded ? (card.gradingCompany ?? 'Other') : 'RAW'}
+              grade={card.isGraded ? (card.grade ?? null) : null}
+              lastKnown={card.currentValue ?? null}
+              compact
+            />
           </div>
         </div>
         {card.pricingRationale && (

@@ -98,6 +98,10 @@ const CollectorAuditDossier = lazy(() => import('./pages/CollectorAuditDossier.t
 const ApiLicensing = lazy(() => import('./pages/ApiLicensing.tsx'));
 const CardShowModePage = lazy(() => import('./pages/CardShowModePage.tsx'));
 const LocalCardShows = lazy(() => import('./pages/LocalCardShows.tsx'));
+const HowWePrice = lazy(() => import('./pages/HowWePrice.tsx'));
+const MarketIndexes = lazy(() => import('./pages/MarketIndexes.tsx'));
+const CompsMarketPulse = lazy(() => import('./pages/CompsMarketPulse.tsx'));
+const CardPriceDetail = lazy(() => import('./pages/CardPriceDetail.tsx'));
 
 // Phases 129-138: Competitive differentiators
 
@@ -324,6 +328,11 @@ const AppLayout: React.FC<{ isSidebarOpen: boolean, setIsSidebarOpen: React.Disp
                 <Route path="/api-licensing" element={<ApiLicensing />} />
                 <Route path="/card-show-mode" element={<CardShowModePage />} />
                 <Route path="/local-card-shows" element={<LocalCardShows />} />
+                <Route path="/how-we-price" element={<HowWePrice />} />
+                <Route path="/indexes" element={<MarketIndexes />} />
+                <Route path="/market-pulse" element={<CompsMarketPulse />} />
+                <Route path="/cards" element={<CardPriceDetail />} />
+                <Route path="/cards/:cardId" element={<CardPriceDetail />} />
                 {/* Labs surface — five flag-gated routes kept (see docs/LABS_ARCHIVE.md).
                     Still off unless VITE_FF_ENABLE_BETA_SURFACES is set; dev builds
                     mount them via import.meta.env.DEV. Public demo sessions hide them. */}
