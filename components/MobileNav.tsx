@@ -2,7 +2,7 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Download } from 'lucide-react';
-import { NAV_ITEMS } from '../constants.tsx';
+import { NAV_ITEMS } from '../constants/navItems';
 import { MOBILE_NAV_IDS } from '../lib/utils/productSurface';
 import { usePWAInstall } from '../lib/utils/usePWAInstall';
 

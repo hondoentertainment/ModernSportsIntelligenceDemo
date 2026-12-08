@@ -3,11 +3,16 @@ import IndexChart from '../components/pricing/IndexChart';
 import {
   indexSeries,
   listCategoryIndexes,
-  listPlayerIndexes,
   readCustomBasket,
   tapeCards,
   writeCustomBasket,
 } from '../lib/pricing/soldTape/indexes';
+import {
+  FEATURED_PLAYERS,
+  INDEX_WINDOW_DAYS,
+  listPricedPlayerIndexes,
+  listSetIndexes,
+} from '../lib/pricing/soldTape/pricedIndexes';
 import { DEMO_COMPS_DISCLOSURE } from '../lib/pricing/soldTape/schema';
 import { DEMO_SOLD_COMPS } from '../lib/pricing/soldTape/universe';
 
@@ -17,12 +22,14 @@ const AS_OF = Date.now();
 
 export default function MarketIndexes() {
   const categories = useMemo(() => listCategoryIndexes(AS_OF), []);
-  const players = useMemo(() => listPlayerIndexes(AS_OF), []);
+  const players = useMemo(() => listPricedPlayerIndexes(AS_OF), []);
+  const sets = useMemo(() => listSetIndexes(AS_OF), []);
+  const featured = players.filter((row) => (FEATURED_PLAYERS as readonly string[]).includes(row.name));
   const cards = useMemo(() => tapeCards(), []);
   const [tab, setTab] = useState<'tape' | 'ratios'>('tape');
-  const [player, setPlayer] = useState(players[0]?.player ?? '');
+  const [player, setPlayer] = useState(players[0]?.name ?? '');
   const [basket, setBasket] = useState<string[]>(() => readCustomBasket());
-  const selected = players.find((row) => row.player === player) ?? players[0];
+  const selected = players.find((row) => row.name === player) ?? players[0];
   const basketSeries = useMemo(() => indexSeries(DEMO_SOLD_COMPS, basket, AS_OF), [basket]);
 
   return (
@@ -93,17 +100,66 @@ export default function MarketIndexes() {
         </label>
         <select
           id="player-index"
-          value={selected?.player ?? ''}
+          value={selected?.name ?? ''}
           onChange={(event) => setPlayer(event.target.value)}
           className="w-full max-w-sm rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
         >
           {players.map((row) => (
-            <option key={row.player} value={row.player}>
-              {row.player}
+            <option key={row.id} value={row.name}>
+              {row.name}
             </option>
           ))}
         </select>
-        {selected ? <IndexChart points={selected.series} label={selected.player} /> : null}
+        {selected ? (
+          <>
+            <p className="text-[11px] uppercase tracking-widest text-slate-500">
+              {selected.cardIds.length} cards
+              {selected.changePct != null ? ` · ${selected.changePct > 0 ? '+' : ''}${selected.changePct.toFixed(1)}% over ${INDEX_WINDOW_DAYS} days` : ''}
+              {selected.confidence != null ? ` · confidence ${selected.confidence} of 5` : ''}
+            </p>
+            <IndexChart points={selected.series} label={selected.name} />
+          </>
+        ) : null}
+      </section>
+
+      <section className="space-y-3" data-testid="featured-player-indexes">
+        <h2 className="text-lg font-semibold text-white">Featured player indexes</h2>
+        <p className="text-sm text-slate-400">
+          Wemby, Ohtani, and Caitlin Clark, priced with getCardValue on the demo tape. Demo tape.
+        </p>
+        <div className="grid gap-4 md:grid-cols-3">
+          {featured.map((row) => (
+            <section key={row.id} className="space-y-2 rounded-2xl border border-slate-800 bg-brand-charcoal/60 p-4">
+              <p className="text-[10px] font-black uppercase tracking-widest text-rose-300">Demo tape</p>
+              <h3 className="text-base font-semibold text-white">{row.shortName}</h3>
+              <p className="text-[11px] uppercase tracking-widest text-slate-500">
+                {row.changePct != null ? `${row.changePct > 0 ? '+' : ''}${row.changePct.toFixed(1)}% / ${INDEX_WINDOW_DAYS}d` : 'No 90-day move'}
+                {row.confidence != null ? ` · confidence ${row.confidence} of 5` : ''}
+              </p>
+            </section>
+          ))}
+        </div>
+      </section>
+
+      <section className="space-y-3" data-testid="set-indexes">
+        <h2 className="text-lg font-semibold text-white">Set indexes</h2>
+        <p className="text-sm text-slate-400">
+          Prizm, Topps Chrome, and Topps Update, one line per year. Built from demo comps through getCardValue. Not a live Market Movers, Card Ladder, or Sports Card Investor index.
+        </p>
+        <div className="grid gap-4 md:grid-cols-2">
+          {sets.map((row) => (
+            <section key={row.id} className="space-y-2 rounded-2xl border border-slate-800 bg-brand-charcoal/60 p-4">
+              <p className="text-[10px] font-black uppercase tracking-widest text-rose-300">Demo tape</p>
+              <h3 className="text-base font-semibold text-white">{row.name}</h3>
+              <p className="text-[11px] uppercase tracking-widest text-slate-500">
+                {row.cardIds.length} cards
+                {row.changePct != null ? ` · ${row.changePct > 0 ? '+' : ''}${row.changePct.toFixed(1)}% over ${INDEX_WINDOW_DAYS} days` : ''}
+                {row.confidence != null ? ` · confidence ${row.confidence} of 5` : ''}
+              </p>
+              <IndexChart points={row.series} label={row.name} />
+            </section>
+          ))}
+        </div>
       </section>
 
       <section className="space-y-3 rounded-2xl border border-slate-800 bg-brand-charcoal/60 p-5">

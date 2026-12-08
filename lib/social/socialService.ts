@@ -702,7 +702,6 @@ export { generateCollectorProfiles };
 // pages/Leaderboard.tsx and pages/PublicPortfolio.tsx
 
 import { LeaderboardEntry, UserProfile } from '../../types';
-import { MOCK_CARDS } from '../../constants';
 
 const MOCK_USERS: UserProfile[] = [
   {
@@ -776,6 +775,7 @@ export async function fetchPublicProfile(username: string): Promise<UserProfile 
 
 export async function fetchPublicInventory(userId: string): Promise<CardInventory[]> {
     if (isDemoMode) {
+        const { MOCK_CARDS } = await import('../../constants');
         return MOCK_CARDS.slice(0, 12).map((card, index) => ({
             ...card,
             id: `${userId}-demo-${index}`,

@@ -3,16 +3,7 @@ import React, { useEffect } from 'react';
 import { useSupabaseInventory } from '../lib/utils/useSupabaseInventory.ts';
 import { useAuth } from '../contexts/AuthContext.tsx';
 import { useMigration } from '../contexts/MigrationContext.tsx';
-import { initializeScheduler, stopScheduler } from '../lib/utils/syncScheduler.ts';
-import { applyProductSyncDefaults } from '../lib/utils/syncProductDefaults.ts';
 import { initPriceHistory, teardownPriceHistory, isPriceHistoryInitialized } from '../lib/analytics/priceHistory.ts';
-import {
-    initMarketEvents,
-    teardownMarketEvents,
-    isMarketEventsInitialized,
-} from '../lib/analytics/marketEventsService.ts';
-import { initInstantBuyService } from '../lib/trading/instantBuyService.ts';
-import { initProvenanceService } from '../lib/core/provenanceChainService.ts';
 import { isDemoMode } from '../lib/supabase.ts';
 import { DEMO_USER_ID, isActiveDemoSession } from '../lib/demoSession.ts';
 import { showToast } from '../lib/utils/toast.ts';
@@ -29,32 +20,52 @@ const SyncSchedulerInitializer: React.FC<{ children: React.ReactNode }> = ({ chi
         if (user?.id && !isPriceHistoryInitialized()) {
             initPriceHistory(user.id);
         }
-        if (user?.id && !isMarketEventsInitialized()) {
-            initMarketEvents(user.id);
-        }
-        // Scope instant-buy history and user-registered provenance entries
-        // per user so two accounts on the same browser cannot read each
-        // other's data.
-        initInstantBuyService(user?.id ?? null);
-        initProvenanceService(user?.id ?? null);
+        let cancelled = false;
+        const cleanups: Array<() => void> = [];
+        // Market events, instant buy, and provenance pull the analytics, trading,
+        // and core chunks. Load them after first paint; the same inits still run.
+        void Promise.all([
+            import('../lib/analytics/marketEventsService.ts'),
+            import('../lib/trading/instantBuyService.ts'),
+            import('../lib/core/provenanceChainService.ts'),
+        ]).then(([events, buy, provenance]) => {
+            if (cancelled) return;
+            if (user?.id && !events.isMarketEventsInitialized()) {
+                void events.initMarketEvents(user.id);
+            }
+            buy.initInstantBuyService(user?.id ?? null);
+            provenance.initProvenanceService(user?.id ?? null);
+            cleanups.push(() => {
+                events.teardownMarketEvents();
+                buy.initInstantBuyService(null);
+                provenance.initProvenanceService(null);
+            });
+        }).catch((error) => {
+            logger.warn('Deferred desk init failed', error);
+        });
 
         return () => {
-            // Tear down on unmount (sign-out causes ProtectedRoute to unmount this)
+            cancelled = true;
             teardownPriceHistory();
-            teardownMarketEvents();
-            initInstantBuyService(null);
-            initProvenanceService(null);
+            cleanups.forEach((cleanup) => cleanup());
         };
     }, [user?.id]);
 
     useEffect(() => {
         if (inventory.length > 0 && !isMigrating) {
-            applyProductSyncDefaults({
-                signedIn: !!user?.id && user.id !== DEMO_USER_ID && !isDemoMode && !isActiveDemoSession(),
-                isDemo: isDemoMode || isActiveDemoSession(),
-            });
-            if (import.meta.env.DEV) logger.log('Initializing Automated Sync Scheduler...');
-            const _scheduler = initializeScheduler(inventory, targets, {
+            let cancelled = false;
+            let stop: (() => void) | null = null;
+            void Promise.all([
+                import('../lib/utils/syncProductDefaults.ts'),
+                import('../lib/utils/syncScheduler.ts'),
+            ]).then(([defaults, scheduler]) => {
+                if (cancelled) return;
+                defaults.applyProductSyncDefaults({
+                    signedIn: !!user?.id && user.id !== DEMO_USER_ID && !isDemoMode && !isActiveDemoSession(),
+                    isDemo: isDemoMode || isActiveDemoSession(),
+                });
+                if (import.meta.env.DEV) logger.log('Initializing Automated Sync Scheduler...');
+                scheduler.initializeScheduler(inventory, targets, {
                 onProgress: (p) => {
                     if (p.status === 'complete' && import.meta.env.DEV) {
                         console.warn('Automatic sync complete');
@@ -82,11 +93,18 @@ const SyncSchedulerInitializer: React.FC<{ children: React.ReactNode }> = ({ chi
                         }
                     }
                 },
+                });
+                stop = () => {
+                    if (import.meta.env.DEV) logger.log('Stopping Automated Sync Scheduler...');
+                    scheduler.stopScheduler();
+                };
+            }).catch((error) => {
+                logger.warn('Deferred sync scheduler init failed', error);
             });
 
             return () => {
-                if (import.meta.env.DEV) logger.log('Stopping Automated Sync Scheduler...');
-                stopScheduler();
+                cancelled = true;
+                stop?.();
             };
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps

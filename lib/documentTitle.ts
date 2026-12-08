@@ -1,4 +1,4 @@
-import { NAV_ITEMS } from '../constants.tsx';
+import { NAV_ITEMS } from '../constants/navItems';
 import { FEATURE_CATALOG } from './featureCatalog';
 
 const BASE = 'MSI | Modern Sports Intelligence';

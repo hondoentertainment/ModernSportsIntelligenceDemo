@@ -6,12 +6,15 @@ import {
   getStaleValuationLabel,
   isThinLiquidityScore,
   isValuationStale,
+  valuationAgeDays,
 } from '../../lib/utils/valuationFreshness';
 
 const NOW = Date.parse('2026-09-06T18:00:00.000Z');
 
 describe('valuationFreshness', () => {
   it('marks valuations stale after 7 days', () => {
+    const utcNoon = Date.parse('2026-08-20T12:00:00.000Z');
+    expect(valuationAgeDays('2026-08-20', NOW)).toBe(Math.floor((NOW - utcNoon) / 86_400_000));
     expect(isValuationStale('2026-08-20', NOW)).toBe(true);
     expect(isValuationStale('2026-09-05', NOW)).toBe(false);
     expect(getStaleValuationLabel('2026-08-20', NOW)).toBe('17d');

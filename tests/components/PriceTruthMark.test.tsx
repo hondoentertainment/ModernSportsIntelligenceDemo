@@ -73,7 +73,7 @@ describe('pricing pages', () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole('heading', { name: /card prices/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /riley greene/i })).toHaveAttribute('href', '/cards/11');
+    expect(screen.getByRole('link', { name: /riley greene 2019/i })).toHaveAttribute('href', '/cards/11');
     unmount();
 
     render(
@@ -107,9 +107,9 @@ describe('pricing pages', () => {
         </Routes>
       </MemoryRouter>,
     );
-    expect(screen.getByRole('status', { name: /showing 15 of 15 demo cards/i })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: /showing 21 of 21 demo cards/i })).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Sport'), 'Football');
-    expect(screen.getByRole('status', { name: /showing 3 of 15 demo cards/i })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: /showing 3 of 21 demo cards/i })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /riley greene/i })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /jayden daniels/i })).toBeInTheDocument();
   });

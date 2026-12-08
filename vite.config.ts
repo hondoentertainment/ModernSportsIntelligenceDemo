@@ -97,9 +97,32 @@ export default defineConfig(({ command, mode }) => {
           //              sole service dep, collectorAuditDossierService, is in core)
           // Remaining cross-domain edges form a DAG: utils -> {analytics, trading},
           // core -> {analytics, trading}, trading -> analytics.
+          // Shared runtime used by the shell and by domain chunks. Pinning it
+          // keeps Rollup from folding logger/store/supabase into a domain chunk,
+          // which would pull that whole chunk onto the entry preload.
+          if (
+            /\/lib\/logger\.ts$/.test(id) ||
+            /\/lib\/featureFlags\.ts$/.test(id) ||
+            /\/lib\/demoSession\.ts$/.test(id) ||
+            /\/lib\/supabase\.ts$/.test(id) ||
+            /\/lib\/supabaseData\.ts$/.test(id) ||
+            /\/lib\/dal\/syncStore\.ts$/.test(id) ||
+            /\/lib\/analytics\/priceHistory\.ts$/.test(id) ||
+            /\/lib\/utils\/toast\.ts$/.test(id) ||
+            /\/lib\/utils\/auditLog\.ts$/.test(id) ||
+            /\/lib\/utils\/catalystEngine\.ts$/.test(id)
+          ) {
+            return 'app-core';
+          }
           const serviceMatch = id.match(/\/lib\/(?:([^/]+)\/)?([^/]+Service)\.tsx?$/);
           if (serviceMatch && id.includes('/lib/')) {
             const [, domain, file] = serviceMatch;
+            // The shell imports these three directly. Keeping them out of the
+            // domain mega-chunks stops the entry from downloading every
+            // analytics, trading, and utils service on first paint.
+            if (file === 'scarcityService' || file === 'telemetryService' || file === 'offlineService') {
+              return 'lib-shell';
+            }
             if (file === 'quantWorkbenchService') return 'lib-trading';
             if (file === 'reportService' || file === 'taxLotService') return 'lib-core';
             switch (domain) {

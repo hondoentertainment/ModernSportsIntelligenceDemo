@@ -93,6 +93,9 @@ test.describe('Release smoke coverage', () => {
         await page.goto('/#/indexes');
         await expect(page.getByRole('heading', { name: /^indexes$/i })).toBeVisible();
         await expect(page.getByRole('heading', { name: /nba rookies/i })).toBeVisible();
+        await expect(page.getByTestId('set-indexes')).toBeVisible();
+        await expect(page.getByRole('heading', { name: /2023 prizm/i })).toBeVisible();
+        await expect(page.getByTestId('featured-player-indexes')).toContainText(/wemby/i);
         await expect(page.getByText(/not in the catalog/i)).toBeVisible();
         await page.getByRole('tab', { name: /ratio desk/i }).click();
         await expect(page.getByTestId('ratio-desk')).toBeVisible();
@@ -109,7 +112,7 @@ test.describe('Release smoke coverage', () => {
         await page.goto('/#/cards');
         await expect(page.getByRole('heading', { name: /card prices/i })).toBeVisible();
         await expect(page.getByRole('status', { name: /showing/i })).toBeVisible();
-        await expect(page.getByRole('link', { name: /riley greene/i })).toBeVisible();
+        await expect(page.getByRole('link', { name: /riley greene 2019/i })).toBeVisible();
         await page.getByLabel('Sport').selectOption('Football');
         await expect(page.getByRole('link', { name: /riley greene/i })).toHaveCount(0);
         await expect(page.getByRole('link', { name: /jayden daniels/i })).toBeVisible();
@@ -137,6 +140,8 @@ test.describe('Release smoke coverage', () => {
 
         await page.goto('/#/');
         await expect(page.getByTestId('portfolio-index-compare')).toBeVisible({ timeout: 15_000 });
+        await expect(page.getByTestId('index-gap-lines')).toContainText(/90 days/i, { timeout: 15_000 });
+        await expect(page.getByTestId('index-gap-lines')).toContainText(/demo tape/i);
     });
 
     test('feature search opens and shows featured features', async ({ page }) => {
