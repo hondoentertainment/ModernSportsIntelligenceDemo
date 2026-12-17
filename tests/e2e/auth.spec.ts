@@ -12,17 +12,17 @@ test.describe('Auth flows', () => {
     });
 
     test('Login page renders and demo mode works', async ({ page }) => {
-        await page.goto('/#/login');
+        await page.goto('/login');
         await expect(page.getByRole('heading', { name: /welcome back|sign in/i })).toBeVisible({ timeout: 15000 });
 
         const demoButton = page.getByRole('button', { name: /demo|enter demo mode/i });
         await expect(demoButton).toBeVisible({ timeout: 10000 });
         await demoButton.click();
-        await expect(page).toHaveURL(/#\/?$/, { timeout: 15000 });
+        await expect(page).toHaveURL(/\/$/, { timeout: 15000 });
     });
 
     test('Forgot password link navigates to reset page', async ({ page }) => {
-        await page.goto('/#/login');
+        await page.goto('/login');
         await expect(page.getByRole('heading', { name: /welcome back|sign in/i })).toBeVisible({ timeout: 10000 });
         await page.getByRole('link', { name: /forgot/i }).click();
         await expect(page).toHaveURL(/forgot-password/);
@@ -30,7 +30,7 @@ test.describe('Auth flows', () => {
     });
 
     test('Signup link navigates to signup page', async ({ page }) => {
-        await page.goto('/#/login');
+        await page.goto('/login');
         await expect(page.getByRole('heading', { name: /welcome back|sign in/i })).toBeVisible({ timeout: 10000 });
         const signupLink = page.getByRole('link', {
             name: /initialize account|sign up|create account/i
@@ -44,7 +44,7 @@ test.describe('Auth flows', () => {
     });
 
     test('Login accepts a username or an email', async ({ page }) => {
-        await page.goto('/#/login');
+        await page.goto('/login');
         await expect(page.getByLabel(/username or email/i)).toBeVisible({ timeout: 10000 });
         const password = page.getByLabel(/^password$/i);
         await expect(password).toHaveAttribute('type', 'password');
@@ -53,7 +53,7 @@ test.describe('Auth flows', () => {
     });
 
     test('Signup rejects a username that is too short', async ({ page }) => {
-        await page.goto('/#/signup');
+        await page.goto('/signup');
         await expect(page.getByLabel(/^username$/i)).toBeVisible({ timeout: 10000 });
         await page.getByLabel(/^username$/i).fill('ab');
         await page.getByLabel(/^email$/i).fill('fan@example.com');

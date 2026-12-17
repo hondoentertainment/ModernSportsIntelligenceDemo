@@ -25,21 +25,21 @@
       "name": "Scan",
       "short_name": "Scan",
       "description": "Photograph a card at the table",
-      "url": "/#/card-show-mode?camera=1",
+      "url": "/card-show-mode?camera=1",
       "icons": [{ "src": "pwa-192x192.png", "sizes": "192x192" }]
     },
     {
       "name": "Show mode",
       "short_name": "Show",
       "description": "Card show floor companion",
-      "url": "/#/card-show-mode",
+      "url": "/card-show-mode",
       "icons": [{ "src": "pwa-192x192.png", "sizes": "192x192" }]
     },
     {
       "name": "Collection",
       "short_name": "Collection",
       "description": "Open the collection",
-      "url": "/#/collection",
+      "url": "/collection",
       "icons": [{ "src": "pwa-192x192.png", "sizes": "192x192" }]
     }
   ]

@@ -27,18 +27,18 @@ const E2E_SEED_CARD = [
 
 async function enterDemoMode(page: Page): Promise<void> {
     await page.context().clearCookies();
-    await page.goto('/#/login');
+    await page.goto('/login');
     await page.evaluate(() => {
         localStorage.clear();
         sessionStorage.clear();
         localStorage.setItem('msi-guided-tour-completed', JSON.stringify('true'));
     });
     await page.reload();
-    await page.goto('/#/login');
+    await page.goto('/login');
     const demoButton = page.getByRole('button', { name: /demo|enter demo mode/i });
     await expect(demoButton).toBeVisible({ timeout: 10_000 });
     await demoButton.click();
-    await expect(page).toHaveURL(/#\/?$/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
 }
 
 test.describe('War Room', () => {
@@ -52,7 +52,7 @@ test.describe('War Room', () => {
         const jsErrors: string[] = [];
         page.on('pageerror', (err) => jsErrors.push(err.message));
 
-        await page.goto('/#/war-room');
+        await page.goto('/war-room');
 
         await expect(page.getByRole('heading', { name: /Analyst War Room/i })).toBeVisible({ timeout: 15_000 });
         await expect(
@@ -100,7 +100,7 @@ test.describe('War Room', () => {
             localStorage.setItem('msi_war_room_last_thesis_v1', JSON.stringify(thesis));
         }, E2E_SEED_CARD);
 
-        await page.goto('/#/war-room');
+        await page.goto('/war-room');
         await expect(page.getByRole('heading', { name: /Analyst War Room/i })).toBeVisible({ timeout: 15_000 });
         await expect(page.getByText(/Run traceability/i)).toBeVisible();
         await expect(page.getByText('0'.repeat(32))).toBeVisible();

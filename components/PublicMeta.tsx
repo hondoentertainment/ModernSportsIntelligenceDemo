@@ -7,11 +7,15 @@ function upsertMeta(attr: 'name' | 'property', key: string, content: string): vo
   const selector = `meta[${attr}="${key}"][${MARK}="1"]`;
   let el = document.head.querySelector(selector);
   if (!(el instanceof HTMLMetaElement)) {
+    const existing = document.head.querySelector(`meta[${attr}="${key}"]`);
+    if (existing instanceof HTMLMetaElement) el = existing;
+  }
+  if (!(el instanceof HTMLMetaElement)) {
     el = document.createElement('meta');
     el.setAttribute(attr, key);
-    el.setAttribute(MARK, '1');
     document.head.appendChild(el);
   }
+  el.setAttribute(MARK, '1');
   el.setAttribute('content', content);
 }
 
@@ -26,14 +30,18 @@ export default function PublicMeta({ meta }: { meta: PublicMetaModel }) {
     const canonicalHref = canonicalUrl(meta.canonicalPath, origin);
     let canonical = document.head.querySelector(`link[rel="canonical"][${MARK}="1"]`);
     if (!(canonical instanceof HTMLLinkElement)) {
+      const existing = document.head.querySelector('link[rel="canonical"]');
+      if (existing instanceof HTMLLinkElement) canonical = existing;
+    }
+    if (!(canonical instanceof HTMLLinkElement)) {
       canonical = document.createElement('link');
       canonical.setAttribute('rel', 'canonical');
-      canonical.setAttribute(MARK, '1');
       document.head.appendChild(canonical);
     }
+    canonical.setAttribute(MARK, '1');
     canonical.setAttribute('href', canonicalHref);
     for (const tag of openGraph(meta, origin)) upsertMeta('property', tag.property, tag.content);
-    document.getElementById('msi-public-jsonld')?.remove();
+    document.querySelectorAll('script[type="application/ld+json"]').forEach((node) => node.remove());
     if (meta.jsonLd) {
       const script = document.createElement('script');
       script.id = 'msi-public-jsonld';

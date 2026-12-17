@@ -12,7 +12,9 @@ import {
   canonicalUrl,
   cardIndexMeta,
   cardMeta,
+  howWePriceMeta,
   jsonLdScriptBody,
+  landingMeta,
   marketBriefMeta,
   openGraph,
   type PublicMetaModel,
@@ -54,22 +56,25 @@ ${ld}
 </head>`;
 }
 
-function shell(meta: PublicMetaModel, body: string, origin: string): string {
+function shell(meta: PublicMetaModel, body: string, origin: string, boot = ''): string {
   return `${head(meta, origin)}
 <body>
+<div id="root">
 <main>
 ${body}
 </main>
+</div>
+${boot}
 </body>
 </html>
 `;
 }
 
 function trackHref(slug: string): string {
-  return `/#/signup?track=${encodeURIComponent(slug)}`;
+  return `/signup?track=${encodeURIComponent(slug)}`;
 }
 
-export function renderCardHtml(card: PublicCard, origin: string = PUBLIC_SITE_ORIGIN): string {
+export function renderCardHtml(card: PublicCard, origin: string = PUBLIC_SITE_ORIGIN, boot = ''): string {
   const meta = cardMeta(card);
   const pop = card.population;
   const popLine =
@@ -90,12 +95,12 @@ export function renderCardHtml(card: PublicCard, origin: string = PUBLIC_SITE_OR
   <p>${escapeHtml(pop.message)}</p>
 </section>
 <p><a class="cta" href="${escapeHtml(trackHref(card.slug))}">Track this card</a></p>
-<p><a href="/#/c">All demo cards</a> · <a href="/#/market-brief">Weekly brief</a> · <a href="/#/login">Try the demo</a></p>
+<p><a href="/c">All demo cards</a> · <a href="/market-brief">Weekly brief</a> · <a href="/login">Try the demo</a></p>
 <p>${escapeHtml(card.disclosure)}</p>`;
-  return shell(meta, body, origin);
+  return shell(meta, body, origin, boot);
 }
 
-export function renderCardIndexHtml(origin: string = PUBLIC_SITE_ORIGIN, nowMs?: number): string {
+export function renderCardIndexHtml(origin: string = PUBLIC_SITE_ORIGIN, nowMs?: number, boot = ''): string {
   const cards = listPublicCards(nowMs);
   const meta = cardIndexMeta(cards.length);
   const items = cards
@@ -110,10 +115,10 @@ export function renderCardIndexHtml(origin: string = PUBLIC_SITE_ORIGIN, nowMs?:
 <p>Each page is a demo estimate from the seeded tape. Not a live sale price.</p>
 <ul>${items}</ul>
 <p><a href="${escapeHtml(canonicalUrl('/market-brief', origin))}">Weekly market brief</a></p>`;
-  return shell(meta, body, origin);
+  return shell(meta, body, origin, boot);
 }
 
-export function renderMarketBriefHtml(origin: string = PUBLIC_SITE_ORIGIN, nowMs?: number): string {
+export function renderMarketBriefHtml(origin: string = PUBLIC_SITE_ORIGIN, nowMs?: number, boot = ''): string {
   const brief = buildMarketBrief(nowMs);
   const meta = marketBriefMeta();
   const indexes = brief.indexes
@@ -152,6 +157,63 @@ export function renderMarketBriefHtml(origin: string = PUBLIC_SITE_ORIGIN, nowMs
 <p>The HTML below is the message a weekly brief would contain. It is not sent.</p>
 <pre>${escapeHtml(renderBriefEmail(brief, origin))}</pre>
 <p>${escapeHtml(brief.disclosure)}</p>
-<p><a href="${escapeHtml(canonicalUrl('/c', origin))}">Demo cards</a> · <a href="/#/signup">Sign up</a> · <a href="/#/login">Try the demo</a></p>`;
-  return shell(meta, body, origin);
+<p><a href="${escapeHtml(canonicalUrl('/c', origin))}">Demo cards</a> · <a href="/signup">Sign up</a> · <a href="/login">Try the demo</a></p>`;
+  return shell(meta, body, origin, boot);
+}
+
+export function renderHowWePriceHtml(origin: string = PUBLIC_SITE_ORIGIN, boot = ''): string {
+  const meta = howWePriceMeta();
+  const body = `
+<p class="badge">Demo</p>
+<h1>How we price</h1>
+<p>Figures on this site are demo estimates from a seeded tape. Not a live sale price.</p>
+<ul>
+  <li>With enough dated sales, Tukey fences drop a price outside the quartiles.</li>
+  <li>The mark is a recency-weighted median of the sales that remain.</li>
+  <li>Confidence is 1 to 5 from count, recency, dispersion, and grade match.</li>
+</ul>
+<p>This page does not connect to Market Movers, Card Ladder, or Sports Card Investor.</p>
+<p><a href="${escapeHtml(canonicalUrl('/', origin))}">Home</a> · <a href="${escapeHtml(canonicalUrl('/c', origin))}">Demo cards</a> · <a href="${escapeHtml(canonicalUrl('/market-brief', origin))}">Weekly brief</a></p>`;
+  return shell(meta, body, origin, boot);
+}
+
+export function renderLandingHtml(origin: string = PUBLIC_SITE_ORIGIN, boot = ''): string {
+  const meta = landingMeta();
+  const body = `
+<p class="badge">Demo</p>
+<h1>Modern Sports Intelligence</h1>
+<p>A free card desk with the pricing method in the open. Show tools run on a seeded tape. No account is required to read a demo estimate.</p>
+<ul>
+  <li>Transparent method. Confidence is 1 to 5 and every figure is a demo estimate.</li>
+  <li>Show tools: scan, collection, deals, and the analyst, on the seeded tape.</li>
+  <li>Free, and the public pages do not require an account.</li>
+</ul>
+<p>This demo does not connect to Market Movers, Card Ladder, or Sports Card Investor.</p>
+<p><a class="cta" href="/login">Open the app</a></p>
+<p><a href="${escapeHtml(canonicalUrl('/how-we-price', origin))}">How we price</a> · <a href="${escapeHtml(canonicalUrl('/market-brief', origin))}">Weekly brief</a> · <a href="${escapeHtml(canonicalUrl('/c', origin))}">Demo cards</a></p>`;
+  return shell(meta, body, origin, boot);
+}
+
+export function injectLandingDocument(indexHtml: string, origin: string = PUBLIC_SITE_ORIGIN): string {
+  const meta = landingMeta();
+  const canonical = escapeHtml(canonicalUrl('/', origin));
+  const og = openGraph(meta, origin)
+    .map((tag) => `<meta property="${escapeHtml(tag.property)}" content="${escapeHtml(tag.content)}">`)
+    .join('\n');
+  const ld = `<script type="application/ld+json">${jsonLdScriptBody({ ...meta.jsonLd, url: canonicalUrl('/', origin) })}</script>`;
+  const tags = `<meta name="description" content="${escapeHtml(meta.description)}">
+<link rel="canonical" href="${canonical}">
+${og}
+${ld}
+`;
+  const titled = indexHtml.replace(/<title>[^<]*<\/title>/i, `<title>${escapeHtml(meta.title)}</title>`);
+  const withHead = titled.replace('</head>', `${tags}</head>`);
+  return withHead.replace('<div id="root"></div>', `<div id="root">\n${landingRootInner(origin)}\n</div>`);
+}
+
+/** Crawlable markup that replaces the empty SPA root in dist/index.html. */
+export function landingRootInner(origin: string = PUBLIC_SITE_ORIGIN): string {
+  const html = renderLandingHtml(origin);
+  const match = html.match(/<div id="root">([\s\S]*)<\/div>/);
+  return match?.[1]?.trim() ?? '';
 }

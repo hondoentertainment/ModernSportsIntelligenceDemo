@@ -98,6 +98,58 @@ export function missingCardMeta(): PublicMetaModel {
   };
 }
 
+export function landingMeta(): PublicMetaModel {
+  const title = 'Modern Sports Intelligence — demo card desk';
+  const description =
+    'Free demo card desk. The pricing method is public, show tools run on a seeded tape, and no account is required to read a demo estimate. Not a live Market Movers, Card Ladder, or Sports Card Investor feed.';
+  return {
+    title,
+    description,
+    canonicalPath: '/',
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: title,
+      description,
+      url: canonicalUrl('/'),
+      isAccessibleForFree: true,
+      about: {
+        '@type': 'Thing',
+        name: 'Demo card estimates',
+        additionalProperty: [
+          property('estimateKind', 'demo estimate', 'Seeded demo tape. Not a live or recorded sale price.'),
+        ],
+      },
+    },
+  };
+}
+
+export function howWePriceMeta(): PublicMetaModel {
+  const title = 'How we price (demo estimates) | MSI';
+  const description =
+    'Demo-tape method: Tukey fences, recency weights, and confidence from 1 to 5. Figures are demo estimates, not live sale prices.';
+  return {
+    title,
+    description,
+    canonicalPath: '/how-we-price',
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: title,
+      description,
+      url: canonicalUrl('/how-we-price'),
+      isAccessibleForFree: true,
+      about: {
+        '@type': 'Thing',
+        name: 'Demo pricing method',
+        additionalProperty: [
+          property('estimateKind', 'demo estimate', 'Seeded demo tape. Not a live or recorded sale price.'),
+        ],
+      },
+    },
+  };
+}
+
 export function marketBriefMeta(): PublicMetaModel {
   const title = 'Weekly market brief (demo) | MSI';
   const description =

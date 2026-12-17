@@ -37,17 +37,17 @@ export function getRealAuthCredentials(): { email: string; password: string } | 
     return { email, password };
 }
 
-/** Clears storage and skips the guided-tour overlay (HashRouter `/#/login`). */
+/** Clears storage and skips the guided-tour overlay, then opens `/login`. */
 export async function prepareFreshBrowserSession(page: Page): Promise<void> {
     await page.context().clearCookies();
-    await page.goto('/#/login');
+    await page.goto('/login');
     await page.evaluate(() => {
         localStorage.clear();
         sessionStorage.clear();
         localStorage.setItem('msi-guided-tour-completed', JSON.stringify('true'));
     });
     await page.reload();
-    await page.goto('/#/login');
+    await page.goto('/login');
 }
 
 /**
@@ -92,7 +92,7 @@ export async function signInWithTestCredentials(
     await page.getByPlaceholder('investor@example.com').fill(email);
     await page.getByPlaceholder('••••••••').fill(password);
     await page.getByRole('button', { name: /^sign in$/i }).click();
-    await expect(page).toHaveURL(/#\/?$/, { timeout: 20_000 });
+    await expect(page).toHaveURL(/\/$/, { timeout: 20_000 });
     await expect(page.getByRole('button', { name: /try the demo|enter demo mode/i })).toHaveCount(0);
 }
 
@@ -131,5 +131,5 @@ export async function enterDemoMode(page: Page): Promise<void> {
     const demoButton = page.getByRole('button', { name: /demo|enter demo mode/i });
     await expect(demoButton).toBeVisible({ timeout: 10_000 });
     await demoButton.click();
-    await expect(page).toHaveURL(/#\/?$/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
 }

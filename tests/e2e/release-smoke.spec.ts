@@ -2,17 +2,17 @@ import { expect, test } from '@playwright/test';
 
 async function enterDemoMode(page: import('@playwright/test').Page) {
     await page.context().clearCookies();
-    await page.goto('/#/login');
+    await page.goto('/login');
     await page.evaluate(() => {
         localStorage.clear();
         sessionStorage.clear();
     });
     await page.reload();
-    await page.goto('/#/login');
+    await page.goto('/login');
     const demoButton = page.getByRole('button', { name: /demo|enter demo mode/i });
     await expect(demoButton).toBeVisible({ timeout: 10000 });
     await demoButton.click();
-    await expect(page).toHaveURL(/#\/?$/, { timeout: 15000 });
+    await expect(page).toHaveURL(/\/$/, { timeout: 15000 });
 }
 
 test.describe('Release smoke coverage', () => {
@@ -21,28 +21,28 @@ test.describe('Release smoke coverage', () => {
     });
 
     test('billing or settings surface shows subscription or account copy', async ({ page }) => {
-        await page.goto('/#/settings');
+        await page.goto('/settings');
         await expect(page.getByText(/subscription & billing|public profile|collector identity/i).first()).toBeVisible({
             timeout: 10000,
         });
     });
 
     test('core navigation routes render expected surfaces', async ({ page }) => {
-        await page.goto('/#/collection');
+        await page.goto('/collection');
         await expect(page.getByText(/asset repository|collection/i).first()).toBeVisible();
 
-        await page.goto('/#/deep-search');
+        await page.goto('/deep-search');
         await expect(page.getByText(/deep intelligence|search alpha/i).first()).toBeVisible();
 
-        await page.goto('/#/billing');
+        await page.goto('/billing');
         await expect(page.getByText(/subscription & billing|available plans/i).first()).toBeVisible();
 
-        await page.goto('/#/settings');
+        await page.goto('/settings');
         await expect(page.getByText(/subscription & billing|public profile|collector identity/i).first()).toBeVisible();
     });
 
     test('public portfolio route resolves cleanly', async ({ page }) => {
-        await page.goto('/#/p/demo_user');
+        await page.goto('/p/demo_user');
         // Accept: portfolio content, not found, or load error (with Retry)
         await expect(
             page.getByText(/portfolio not found|portfolio value|@demo_user|could not load portfolio|retry|return to base/i).first()
@@ -67,7 +67,7 @@ test.describe('Release smoke coverage', () => {
         await page.evaluate(() => {
             localStorage.setItem('msi-guided-tour-completed', JSON.stringify('true'));
         });
-        await page.goto('/#/collection');
+        await page.goto('/collection');
         await page.getByPlaceholder(/query collection players/i).fill('Riley Greene');
         const history = page.getByRole('button', { name: 'Price History' });
         await expect(history.first()).toBeVisible({ timeout: 20_000 });
@@ -82,7 +82,7 @@ test.describe('Release smoke coverage', () => {
             localStorage.setItem('msi-guided-tour-completed', JSON.stringify('true'));
         });
 
-        await page.goto('/#/how-we-price');
+        await page.goto('/how-we-price');
         await expect(page.getByRole('heading', { name: /how we price/i })).toBeVisible({ timeout: 15_000 });
         await expect(page.getByRole('heading', { name: /comp review/i })).toBeVisible();
         await expect(page.getByText(/wrong parallel/i)).toBeVisible();
@@ -90,7 +90,7 @@ test.describe('Release smoke coverage', () => {
         await expect(page.getByText(/not configured/i).first()).toBeVisible();
         await expect(page.getByRole('status', { name: /^live$/i })).toHaveCount(0);
 
-        await page.goto('/#/indexes');
+        await page.goto('/indexes');
         await expect(page.getByRole('heading', { name: /^indexes$/i })).toBeVisible();
         await expect(page.getByRole('heading', { name: /nba rookies/i })).toBeVisible();
         await expect(page.getByTestId('set-indexes')).toBeVisible();
@@ -102,14 +102,14 @@ test.describe('Release smoke coverage', () => {
         await expect(page.getByText(/^median$/i).first()).toBeVisible();
         await expect(page.getByText(/not live psa/i)).toBeVisible();
 
-        await page.goto('/#/market-pulse');
+        await page.goto('/market-pulse');
         await expect(page.getByRole('heading', { name: /market pulse/i })).toBeVisible();
         await expect(page.getByRole('heading', { name: /breadth/i })).toBeVisible();
         await expect(page.getByRole('heading', { name: /volume/i })).toBeVisible();
         await expect(page.getByTestId('demo-hot-list')).toBeVisible();
         await expect(page.getByText(/not the Sports Card Investor Hot List/i)).toBeVisible();
 
-        await page.goto('/#/cards');
+        await page.goto('/cards');
         await expect(page.getByRole('heading', { name: /card prices/i })).toBeVisible();
         await expect(page.getByRole('status', { name: /showing/i })).toBeVisible();
         await expect(page.getByRole('link', { name: /riley greene 2019/i })).toBeVisible();
@@ -117,7 +117,7 @@ test.describe('Release smoke coverage', () => {
         await expect(page.getByRole('link', { name: /riley greene/i })).toHaveCount(0);
         await expect(page.getByRole('link', { name: /jayden daniels/i })).toBeVisible();
 
-        await page.goto('/#/cards/11');
+        await page.goto('/cards/11');
         await expect(page.getByRole('heading', { name: /riley greene/i })).toBeVisible();
         await expect(page.getByRole('status', { name: /demo/i }).first()).toBeVisible();
         await expect(page.getByRole('region', { name: /sold-comp chart/i })).toBeVisible();
@@ -138,14 +138,14 @@ test.describe('Release smoke coverage', () => {
         await expect(mark).not.toHaveText(before);
         await expect(page.getByRole('status', { name: /^live$/i })).toHaveCount(0);
 
-        await page.goto('/#/');
+        await page.goto('/');
         await expect(page.getByTestId('portfolio-index-compare')).toBeVisible({ timeout: 15_000 });
         await expect(page.getByTestId('index-gap-lines')).toContainText(/90 days/i, { timeout: 15_000 });
         await expect(page.getByTestId('index-gap-lines')).toContainText(/demo tape/i);
     });
 
     test('feature search opens and shows featured features', async ({ page }) => {
-        await page.goto('/#/');
+        await page.goto('/');
         await expect(page.locator('#main-content')).toBeVisible({ timeout: 15_000 });
         await page.locator('#main-content').click({ position: { x: 8, y: 8 } });
         await page.keyboard.press('Control+K');

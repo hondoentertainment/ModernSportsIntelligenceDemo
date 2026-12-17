@@ -1,14 +1,14 @@
 import { test, expect, type Page } from '@playwright/test';
 
 async function enterDemoMode(page: Page) {
-    await page.goto('/#/login');
+    await page.goto('/login');
     const demoButton = page.getByRole('button', { name: /demo|enter demo/i });
     if (!(await demoButton.isVisible())) {
         return false;
     }
     await demoButton.click();
     await page.waitForTimeout(500);
-    await expect(page).toHaveURL(/#\/$/, { timeout: 15000 });
+    await expect(page).toHaveURL(/\/$/, { timeout: 15000 });
     return true;
 }
 
@@ -28,7 +28,7 @@ test.describe('Differentiator routes', () => {
         if (!(await enterDemoMode(page))) {
             test.skip(true, 'Demo login is not available in this environment.');
         }
-        await page.goto('/#/liquidity-twin');
+        await page.goto('/liquidity-twin');
         await expect(page.getByRole('heading', { name: /Exit Intelligence & Venue Routing/i })).toBeVisible({ timeout: 10000 });
     });
 
@@ -36,7 +36,7 @@ test.describe('Differentiator routes', () => {
         if (!(await enterDemoMode(page))) {
             test.skip(true, 'Demo login is not available in this environment.');
         }
-        await page.goto('/#/portfolio-scenario-theater');
+        await page.goto('/portfolio-scenario-theater');
         await expect(page.getByRole('heading', { name: /Forward Simulation & Decision Rehearsal/i })).toBeVisible({ timeout: 10000 });
     });
 });

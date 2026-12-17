@@ -9,7 +9,7 @@ export interface SitemapEntry {
 }
 
 export function sitemapEntries(origin: string = PUBLIC_SITE_ORIGIN, nowMs: number = PUBLIC_REACH_AS_OF_MS): SitemapEntry[] {
-  const paths = ['/c', '/market-brief', ...listPublicCards(nowMs).map((card) => `/c/${card.slug}`)];
+  const paths = ['/', '/how-we-price', '/c', '/market-brief', ...listPublicCards(nowMs).map((card) => `/c/${card.slug}`)];
   return paths.map((path) => ({ path, loc: canonicalUrl(path, origin) }));
 }
 

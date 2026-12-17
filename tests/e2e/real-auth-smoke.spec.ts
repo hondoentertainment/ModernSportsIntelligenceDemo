@@ -30,7 +30,7 @@ test.describe('Real auth smoke (Supabase)', () => {
 
         await signInWithTestCredentials(page, credentials.email, credentials.password);
 
-        await page.goto('/#/collection');
+        await page.goto('/collection');
         await expect(page.getByRole('heading', { name: /asset repository/i })).toBeVisible({
             timeout: 20_000,
         });
@@ -60,7 +60,7 @@ test.describe('Real auth smoke (Supabase)', () => {
         }
 
         await signInWithTestCredentials(page, credentials.email, credentials.password);
-        await page.goto('/#/collection');
+        await page.goto('/collection');
         await expect(page.getByRole('heading', { name: /asset repository/i })).toBeVisible({
             timeout: 20_000,
         });

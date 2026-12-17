@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { enterDemoMode } from '../helpers/e2eAuth';
 
 async function openNotes(page: Page): Promise<{ show: Locator; notes: Locator; exit: Locator }> {
-  await page.goto('/#/local-card-shows');
+  await page.goto('/local-card-shows');
   await expect(page.getByRole('heading', { name: /local card shows/i })).toBeVisible({ timeout: 20_000 });
   const show = page.locator('li').filter({ has: page.getByRole('heading', { name: 'NYC Monthly Card Meetup' }) }).first();
   await expect(show).toBeVisible();
@@ -68,7 +68,7 @@ test.describe('Show exit book', () => {
       return row?.status === 'sold' && row.salePrice === 80;
     }, card.id), { timeout: 20_000 }).toBe(true);
 
-    await page.goto('/#/collection');
+    await page.goto('/collection');
     const recap = page.getByRole('region', { name: 'Weekly collection recap' });
     await expect(recap.getByLabel('Show exit this week')).toContainText(/show exit this week: 1 card, taken \$80/i, {
       timeout: 20_000,

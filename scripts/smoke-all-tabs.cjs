@@ -59,7 +59,10 @@ function extractPublicRoutes() {
 }
 
 async function ensureDemoLogin(page) {
-    await page.goto(`${BASE_URL}/#/login`, { waitUntil: 'domcontentloaded' });
+    await page.addInitScript(() => {
+        localStorage.setItem('msi-guided-tour-completed', JSON.stringify('true'));
+    });
+    await page.goto(`${BASE_URL}/login`, { waitUntil: 'domcontentloaded' });
     // Try the demo button; fall back to direct localStorage flag if not visible.
     const demoBtn = page.getByRole('button', { name: /try the demo|enter demo mode|^demo$/i });
     try {
@@ -72,9 +75,9 @@ async function ensureDemoLogin(page) {
         await page.evaluate(() => {
             localStorage.setItem('msi_demo_session', 'true');
         });
-        await page.goto(`${BASE_URL}/?demo=1#/`, { waitUntil: 'domcontentloaded' });
+        await page.goto(`${BASE_URL}/?demo=1`, { waitUntil: 'domcontentloaded' });
     }
-    await page.waitForURL(/#\/?$/, { timeout: 15000 }).catch(() => { });
+    await page.waitForURL((url) => new URL(url).pathname === '/', { timeout: 15000 }).catch(() => { });
     // Wait for dashboard surface to indicate auth is settled.
     await page.locator('main, [role="main"], aside').first().waitFor({ state: 'visible', timeout: 15000 });
 }
@@ -97,7 +100,7 @@ async function visitRoute(page, route) {
     let status = 'ok';
     let detail = '';
     try {
-        await page.goto(`${BASE_URL}/#${route.path}`, { waitUntil: 'domcontentloaded', timeout: ROUTE_TIMEOUT_MS });
+        await page.goto(`${BASE_URL}${route.path}`, { waitUntil: 'domcontentloaded', timeout: ROUTE_TIMEOUT_MS });
         // Wait for any of: main content, an h1/h2/h3, or chart surface.
         await page.locator('main, [role="main"], h1, h2, h3, .recharts-wrapper, svg.recharts-surface').first().waitFor({ state: 'visible', timeout: ROUTE_TIMEOUT_MS });
         // Give async lazy chunks a moment to settle and detect runtime errors.

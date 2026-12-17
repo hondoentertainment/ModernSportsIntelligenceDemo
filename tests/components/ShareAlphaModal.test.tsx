@@ -53,7 +53,7 @@ describe('ShareAlphaModal embed', () => {
     expect(screen.getByText(/embed widget/i)).toBeInTheDocument();
     expect(screen.getAllByText(/demo-honest/i).length).toBeGreaterThan(0);
     expect(screen.getByTitle('Collection widget preview')).toBeInTheDocument();
-    expect(screen.getByText(/#\/p\/ada\?embed=1/)).toBeInTheDocument();
+    expect(screen.getByText(/\/p\/ada\?embed=1/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /copy iframe snippet/i }));
     expect(screen.getByRole('button', { name: /copied iframe/i })).toBeInTheDocument();

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Camera, QrCode, ShieldCheck } from 'lucide-react';
 import { MOCK_CARDS } from '../constants';
 import { isPublicDemoSession } from '../lib/demoSession';
+import { recordProductEvent } from '../lib/growth/productEvents';
 import { store } from '../lib/dal/syncStore';
 import { lookupSlabCert, type IntakeCompany } from '../lib/intake/certIntake';
 import {
@@ -145,6 +146,7 @@ const ScanIntake: React.FC = () => {
       label = `${PHOTO_MATCH_DISCLOSURE} The frame was empty, so this uses a demo token.`;
     }
     setCandidates(ranked);
+    recordProductEvent('first_scan');
     setMatchNote(label);
     setCompareIds([]);
     setCameraOn(false);
@@ -178,6 +180,7 @@ const ScanIntake: React.FC = () => {
         setMessage(result.error);
         return;
       }
+      recordProductEvent('first_scan');
       applySelection(
         selectionFromCard(result.card, result.honestyLabel, result.mock, result.certNumber)
       );
@@ -222,6 +225,7 @@ const ScanIntake: React.FC = () => {
       setMessage(`${draft.player} was not saved. It stays in the queue so you can retry.`);
       return;
     }
+    recordProductEvent('first_card_added');
     await new Promise(resolve => {
       setTimeout(resolve, 0);
     });
@@ -267,6 +271,7 @@ const ScanIntake: React.FC = () => {
         setMessage(`${row.player} was not saved. It stays in the queue so you can retry.`);
         return;
       }
+      recordProductEvent('first_card_added');
       await new Promise(resolve => {
         setTimeout(resolve, 0);
       });

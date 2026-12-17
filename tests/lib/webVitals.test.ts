@@ -29,7 +29,7 @@ describe('webVitals.makeHandler', () => {
     expect(payload.name).toBe('LCP');
     expect(payload.value).toBe(2300);
     expect(payload.rating).toBe('good');
-    expect(payload.page).toBe('/#/dashboard');
+    expect(payload.page).toBe('/dashboard');
     expect(typeof payload.ts).toBe('number');
     expect(payload.sessionSample).toBe(1);
   });

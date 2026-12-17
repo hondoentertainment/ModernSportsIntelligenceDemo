@@ -3,18 +3,18 @@ import { test, expect } from '@playwright/test';
 
 test.describe('Agentic Negotiation Flow', () => {
     test.beforeEach(async ({ page }) => {
-        await page.goto('/#/login');
+        await page.goto('/login');
         const demoButton = page.getByRole('button', { name: /demo|enter demo/i });
         if (await demoButton.isVisible()) {
             await demoButton.click();
             await page.waitForTimeout(800);
-            await expect(page).toHaveURL(/#\/$/, { timeout: 15000 });
+            await expect(page).toHaveURL(/\/$/, { timeout: 15000 });
         }
         await page.waitForTimeout(500);
     });
 
     test('should open negotiation modal from marketplace teaser', async ({ page }) => {
-        await page.goto('/#/');
+        await page.goto('/');
         await page.waitForTimeout(800);
         await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
         await page.waitForTimeout(300);
@@ -30,7 +30,7 @@ test.describe('Agentic Negotiation Flow', () => {
     });
 
     test('should complete a negotiation simulation', async ({ page }) => {
-        await page.goto('/#/');
+        await page.goto('/');
         await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
         await page.waitForTimeout(300);
         await page.getByText('Launch Agent').first().click();
@@ -59,14 +59,14 @@ test.describe('Agentic Negotiation Flow', () => {
 
     test('Scout-to-Acquire: Deep Search -> Dashboard -> Negotiate', async ({ page }) => {
         test.skip(test.info().project.name === 'Mobile Chrome', 'Deep Intelligence link only in desktop sidebar');
-        await page.goto('/#/');
+        await page.goto('/');
         await page.waitForTimeout(500);
         await page.getByRole('link', { name: /deep intelligence/i }).first().click();
         await expect(page).toHaveURL(/deep-search/);
         await page.waitForTimeout(300);
 
         await page.getByRole('link', { name: /dashboard/i }).first().click();
-        await expect(page).toHaveURL(/#\/$/);
+        await expect(page).toHaveURL(/\/$/);
         await page.waitForTimeout(500);
 
         await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));

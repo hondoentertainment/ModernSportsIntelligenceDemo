@@ -9,7 +9,7 @@ test.describe('Want list alerts', () => {
     await page.evaluate(() => {
       localStorage.setItem('msi-guided-tour-completed', JSON.stringify('true'));
     });
-    await page.goto('/#/want-list');
+    await page.goto('/want-list');
     await expect(page.getByRole('heading', { name: /^want list$/i })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/demo tape/i).first()).toBeVisible();
 

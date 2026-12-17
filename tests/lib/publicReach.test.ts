@@ -7,7 +7,7 @@ import { buildMarketBrief } from '../../lib/reach/marketBrief';
 import { listPublicCards, listPublicSmokePaths, publicCardBySlug } from '../../lib/reach/publicCards';
 import { cardMeta, jsonLdScriptBody, marketBriefMeta } from '../../lib/reach/publicMeta';
 import { renderSitemap, sitemapEntries } from '../../lib/reach/sitemap';
-import { renderCardHtml, renderMarketBriefHtml } from '../../lib/reach/staticHtml';
+import { renderCardHtml, renderHowWePriceHtml, renderLandingHtml, renderMarketBriefHtml } from '../../lib/reach/staticHtml';
 import { trackQuerySlug } from '../../lib/reach/trackSlug';
 
 const popSource = readFileSync('lib/population/psaPopulation.ts', 'utf8');
@@ -92,6 +92,8 @@ describe('sitemap and prerender html', () => {
   it('lists the index, the brief, and every card', () => {
     const entries = sitemapEntries();
     const paths = entries.map((entry) => entry.path);
+    expect(paths[0]).toBe('/');
+    expect(paths).toContain('/how-we-price');
     expect(paths).toContain('/c');
     expect(paths).toContain('/market-brief');
     expect(paths).toContain('/c/riley-greene-2019-silver-499-psa-9');
@@ -110,7 +112,18 @@ describe('sitemap and prerender html', () => {
     expect(html).toContain('name="description"');
     expect(html.toLowerCase()).toContain('demo estimate');
     expect(html).toContain('Track this card');
+    expect(html).not.toContain('/#/');
     expect(html).not.toMatch(/"@type":"Offer"/);
+    const landing = renderLandingHtml();
+    expect(landing).toContain('rel="canonical"');
+    expect(landing).toContain('property="og:title"');
+    expect(landing.toLowerCase()).toContain('demo estimate');
+    expect(landing.toLowerCase()).not.toContain('parity');
+    expect(landing).not.toContain('/#/');
+    const method = renderHowWePriceHtml();
+    expect(method).toContain('How we price');
+    expect(method.toLowerCase()).toContain('demo estimate');
+    expect(method).toContain('application/ld+json');
     const brief = renderMarketBriefHtml();
     expect(brief).toContain('This preview is not sent');
     expect(brief).toContain('NBA rookies');
@@ -118,6 +131,7 @@ describe('sitemap and prerender html', () => {
 
   it('publishes the same paths the all-routes smoke will visit', () => {
     const paths = listPublicSmokePaths().map((route) => route.path);
+    expect(paths).toContain('/how-we-price');
     expect(paths).toContain('/c');
     expect(paths).toContain('/market-brief');
     expect(paths).toContain('/c/riley-greene-2019-silver-499-psa-9');

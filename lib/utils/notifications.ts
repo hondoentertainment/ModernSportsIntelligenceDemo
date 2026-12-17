@@ -51,7 +51,7 @@ export class NotificationService {
         await this.notify(`Target Hit: ${player}`, {
             body: `Current market price is $${currentPrice.toLocaleString()}, reaching your target of $${targetPrice.toLocaleString()}.`,
             tag: `price-alert-${player}`,
-            data: { url: '/#/alerts' },
+            data: { url: '/alerts' },
             vibrate: false
         });
     }

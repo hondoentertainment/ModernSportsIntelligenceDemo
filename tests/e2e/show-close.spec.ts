@@ -46,7 +46,7 @@ test.describe('Show close loop', () => {
     test.setTimeout(180_000);
     await enterDemoMode(page);
     await seedTrip(page);
-    await page.goto('/#/local-card-shows');
+    await page.goto('/local-card-shows');
     await expect(page.getByRole('heading', { name: /local card shows/i })).toBeVisible({ timeout: 20_000 });
 
     const show = page.locator('li').filter({ has: page.getByRole('heading', { name: 'NYC Monthly Card Meetup' }) }).first();
@@ -68,12 +68,12 @@ test.describe('Show close loop', () => {
     await expect(notes.getByLabel('Cheapest asks')).toContainText('Lowest $30.00 at Rivera table 12');
     await expect(notes.getByLabel('Cheapest asks')).toContainText('Not a dealer quote');
 
-    await page.goto('/#/collection');
+    await page.goto('/collection');
     const recap = page.getByRole('region', { name: 'Weekly collection recap' });
     await expect(recap).toContainText('1 bought note not in the book: Showclose Player', { timeout: 20_000 });
     await expect(recap).toContainText(/not a settlement/i);
 
-    await page.goto('/#/alerts');
+    await page.goto('/alerts');
     const digest = page.getByRole('region', { name: 'Watchlist and show alert digest' });
     await expect(digest.getByText('Open at NYC Monthly Card Meetup')).toBeVisible({ timeout: 20_000 });
     await expect(digest.getByText('Revisit Showclose Player')).toBeVisible();
@@ -81,7 +81,7 @@ test.describe('Show close loop', () => {
     await digest.getByRole('button', { name: 'Watch Showclose Player' }).click();
     await expect(digest.getByText('On the watchlist.')).toBeVisible();
 
-    await page.goto('/#/local-card-shows');
+    await page.goto('/local-card-shows');
     const again = page.locator('li').filter({ has: page.getByRole('heading', { name: 'NYC Monthly Card Meetup' }) }).first();
     const planAgain = again.getByRole('button', { name: 'Plan trip, floor, and recap' });
     if (await planAgain.count()) await planAgain.click();
@@ -90,7 +90,7 @@ test.describe('Show close loop', () => {
     await notesAgain.getByRole('button', { name: 'Add Showclose Player to collection' }).click();
     await expect(notesAgain.getByText(/in the collection · cost basis \$25\.00/i)).toBeVisible();
 
-    await page.goto('/#/collection');
+    await page.goto('/collection');
     await expect(page.getByRole('region', { name: 'Weekly collection recap' })).toContainText(
       'No bought table note is waiting on the book.',
       { timeout: 20_000 },

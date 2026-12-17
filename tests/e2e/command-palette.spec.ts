@@ -76,8 +76,8 @@ test.describe('Command Palette (Ctrl+K)', () => {
 
         await page.keyboard.press('Enter');
 
-        // HashRouter — URL should end with #/collection.
-        await expect(page).toHaveURL(/#\/collection$/, { timeout: 5_000 });
+        // Clean URL — the path ends with /collection.
+        await expect(page).toHaveURL(/\/collection$/, { timeout: 5_000 });
     });
 
     test('Escape closes the palette', async ({ page }) => {
@@ -105,7 +105,7 @@ test.describe('Command Palette (Ctrl+K)', () => {
         ).toHaveCount(1, { timeout: 5_000 });
     });
 
-    test('typing "scan" + Enter navigates to / (HashRouter)', async ({ page }) => {
+    test('typing "scan" + Enter navigates to /', async ({ page }) => {
         await openPalette(page);
         await page.keyboard.type('scan');
 
@@ -115,7 +115,7 @@ test.describe('Command Palette (Ctrl+K)', () => {
         await expect(firstOption).toContainText(/\/scan|alpha scan/i);
 
         await page.keyboard.press('Enter');
-        await expect(page).toHaveURL(/#\/?$/, { timeout: 5_000 });
+        await expect(page).toHaveURL(/\/$/, { timeout: 5_000 });
         await expect(
             page.getByRole('dialog', { name: /command palette/i }),
         ).toHaveCount(0, { timeout: 5_000 });

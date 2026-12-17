@@ -19,6 +19,25 @@
 
 <body>
     <div id="root"></div>
+    <script>
+        // Legacy HashRouter bookmarks (`/#/analyst`) become `/analyst` before the
+        // router reads the location. OAuth fragments (`#access_token`) are left alone.
+        // See lib/routing/legacyHash.ts.
+        (function () {
+            try {
+                var stored = sessionStorage.getItem('msi-gh-pages-path');
+                if (stored && /\/404\.html$/.test(location.pathname)) {
+                    sessionStorage.removeItem('msi-gh-pages-path');
+                    history.replaceState(null, '', stored);
+                }
+            } catch (e) {}
+            var h = location.hash || '';
+            if (h.slice(0, 2) !== '#/') return;
+            var next = h.slice(1);
+            if (next.slice(0, 2) === '//' || next.indexOf('\\') !== -1 || next.indexOf('://') !== -1) return;
+            history.replaceState(null, '', next);
+        })();
+    </script>
     <script type="module" src="/index.tsx"></script>
     <script>
         if (location.hostname !== 'localhost' && location.hostname !== '127.0.0.1' && !location.hostname.startsWith('192.168.')) {

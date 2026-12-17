@@ -295,7 +295,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
                 switch (event) {
                     case 'PASSWORD_RECOVERY':
                         setRecoveryMode(true);
-                        window.location.hash = '/reset-password';
+                        if (window.location.pathname !== '/reset-password') {
+                            window.history.replaceState(null, '', '/reset-password');
+                            window.dispatchEvent(new PopStateEvent('popstate'));
+                        }
                         break;
                     case 'TOKEN_REFRESHED':
                         if (import.meta.env.DEV) logger.warn('[Auth] Session token refreshed');
@@ -416,8 +419,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     };
 
     const signInWithGoogle = async () => {
-        // Bare origin matches the Supabase Site URL. HashRouter owns the fragment,
-        // and the implicit grant appends tokens there after this redirect.
+        // Bare origin matches the Supabase Site URL. The implicit grant appends
+        // tokens in the fragment after this redirect. Only `#/…` bookmarks are rewritten.
         const { error } = await beginGoogleSignIn({
             origin: window.location.origin,
             startOAuth: async (redirectTo) => {
@@ -469,7 +472,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
                 error: toAuthError('Enter a username or a valid email address.', 'invalid_identifier') as AuthError,
             };
         }
-        // Origin only. HashRouter reads the recovery session and opens /reset-password.
+        // Origin only. The recovery event then opens /reset-password.
         const redirectTo = window.location.origin;
         if (classified.kind === 'email') {
             const { error } = await supabase.auth.resetPasswordForEmail(classified.email, { redirectTo });

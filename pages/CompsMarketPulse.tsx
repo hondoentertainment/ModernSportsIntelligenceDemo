@@ -15,9 +15,9 @@ export default function CompsMarketPulse() {
         <h1 className="font-bebas text-5xl tracking-wider text-white">Market Pulse</h1>
         <p className="max-w-3xl text-sm leading-relaxed text-slate-300">{pulse.disclosure}</p>
         <p className="text-sm text-slate-400">
-          <a className="text-brand-lime" href="#/indexes">Indexes</a>
+          <a className="text-brand-lime" href="/indexes">Indexes</a>
           {' · '}
-          <a className="text-brand-lime" href="#/how-we-price">How we price</a>
+          <a className="text-brand-lime" href="/how-we-price">How we price</a>
         </p>
       </header>
 
@@ -50,7 +50,7 @@ export default function CompsMarketPulse() {
             {pulse.gainers.map((row) => (
               <li key={row.cardId}>
                 <div className="flex items-center justify-between gap-3 text-sm">
-                  <a className="text-white" href={`#/cards/${encodeURIComponent(row.cardId)}`}>{row.player}</a>
+                  <a className="text-white" href={`/cards/${encodeURIComponent(row.cardId)}`}>{row.player}</a>
                   <span className="font-mono text-emerald-300">+{row.changePct.toFixed(1)}%</span>
                 </div>
                 <PriceTruthMark cardId={row.cardId} player={row.player} lastKnown={row.to} compact />
@@ -64,7 +64,7 @@ export default function CompsMarketPulse() {
             {pulse.losers.map((row) => (
               <li key={row.cardId}>
                 <div className="flex items-center justify-between gap-3 text-sm">
-                  <a className="text-white" href={`#/cards/${encodeURIComponent(row.cardId)}`}>{row.player}</a>
+                  <a className="text-white" href={`/cards/${encodeURIComponent(row.cardId)}`}>{row.player}</a>
                   <span className="font-mono text-rose-300">{row.changePct.toFixed(1)}%</span>
                 </div>
                 <PriceTruthMark cardId={row.cardId} player={row.player} lastKnown={row.to} compact />

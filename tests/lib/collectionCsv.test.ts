@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { CardInventory } from '../../types';
-import { DEMO_MOVERS_CSV, applyCollectionCsv, exportCollectionCsv } from '../../lib/collection/collectionCsv';
+import {
+  DEMO_COLLECTR_CSV,
+  DEMO_MOVERS_CSV,
+  applyCollectionCsv,
+  exportCollectionCsv,
+  previewCollectionCsv,
+} from '../../lib/collection/collectionCsv';
 
 function card(overrides: Partial<CardInventory> = {}): CardInventory {
   return {
@@ -116,6 +122,73 @@ describe('collectionCsv', () => {
     expect(parsed.added).toBe(1);
     expect(parsed.skipped).toBe(1);
     expect(parsed.inventory[0]).toMatchObject({ player: 'Loss', realizedGainLoss: -15, status: 'sold' });
+  });
+
+  it('previews a Collectr export, flags the duplicate, and updates instead of adding a second copy', () => {
+    const preview = previewCollectionCsv([], DEMO_COLLECTR_CSV);
+    expect(preview.error).toBeNull();
+    expect(preview.source).toBe('collectr');
+    expect(preview.mapping.player).toBe('Card Name');
+    expect(preview.rows[0]).toMatchObject({ player: 'Shohei Ohtani', year: 2018, action: 'add', duplicate: false });
+    expect(preview.rows[1]?.duplicate).toBe(true);
+    expect(preview.rows[1]?.confidence).toBeGreaterThanOrEqual(80);
+    const imported = applyCollectionCsv([], DEMO_COLLECTR_CSV);
+    expect(imported.added).toBe(1);
+    expect(imported.updated).toBe(1);
+    expect(imported.inventory.filter((row) => row.player === 'Shohei Ohtani')).toHaveLength(1);
+  });
+
+  it('marks a Market Movers row as a duplicate of a card already in the book', () => {
+    const book = [card({ id: 'ohtani', player: 'Shohei Ohtani', year: 2018, cardNumber: '150', set: 'Update Base' })];
+    const preview = previewCollectionCsv(book, DEMO_MOVERS_CSV);
+    const ohtani = preview.rows.find((row) => row.player === 'Shohei Ohtani');
+    expect(preview.source).toBe('market-movers');
+    expect(ohtani?.duplicate).toBe(true);
+    expect(ohtani?.confidence).toBeGreaterThanOrEqual(80);
+    const imported = applyCollectionCsv(book, DEMO_MOVERS_CSV);
+    expect(imported.updated).toBeGreaterThanOrEqual(1);
+    expect(imported.inventory.filter((row) => row.player === 'Shohei Ohtani')).toHaveLength(1);
+  });
+
+  it('keeps distinct ids and sets that share a player, year, and number', () => {
+    const text = [
+      'id,player,year,manufacturer,cardNumber,set,sport,league,purchasePrice,purchaseDate,currentValue,status',
+      'a,Aaron Judge,2024,Topps,1,Series 1,Baseball,MLB,40,2024-06-01,80,active',
+      'b,Aaron Judge,2024,Topps,1,Chrome Refractor,Baseball,MLB,90,2024-06-01,120,active',
+    ].join('\n');
+    const imported = applyCollectionCsv([], text);
+    expect(imported.error).toBeNull();
+    expect(imported.added).toBe(2);
+    expect(imported.inventory.map((row) => row.id).sort()).toEqual(['a', 'b']);
+    expect(imported.inventory.map((row) => row.set).sort()).toEqual(['Chrome Refractor', 'Series 1']);
+
+    const noIds = [
+      'Player,Year,Set,Card #,Purchase Price,Purchase Date',
+      'Aaron Judge,2024,Series 1,1,40,2024-06-01',
+      'Aaron Judge,2024,Chrome Refractor,1,90,2024-06-01',
+    ].join('\n');
+    const separated = applyCollectionCsv([], noIds);
+    expect(separated.added).toBe(2);
+    expect(separated.inventory.map((row) => row.set).sort()).toEqual(['Chrome Refractor', 'Series 1']);
+  });
+
+  it('returns headers so an unrecognized player column can still be mapped', () => {
+    const text = 'Athlete,Year,Cost,Bought\nAaron Judge,2024,40,2024-06-01';
+    const preview = previewCollectionCsv([], text);
+    expect(preview.error).toMatch(/columns/i);
+    expect(preview.headers).toContain('Athlete');
+    const mapped = previewCollectionCsv([], text, {
+      ...preview.mapping,
+      player: 'Athlete',
+      year: 'Year',
+      purchasePrice: 'Cost',
+      purchaseDate: 'Bought',
+    });
+    expect(mapped.error).toBeNull();
+    expect(mapped.rows[0]).toMatchObject({ player: 'Aaron Judge', year: 2024, action: 'add' });
+    const applied = applyCollectionCsv([], text, mapped.mapping);
+    expect(applied.added).toBe(1);
+    expect(applied.inventory[0]?.player).toBe('Aaron Judge');
   });
 
   it('leaves the book alone when the file is not a collection export', () => {

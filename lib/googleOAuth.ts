@@ -5,9 +5,8 @@
  * 400 and the user is stranded on supabase.co. Probe the authorize URL first
  * and only leave the app when GoTrue actually redirects.
  *
- * `redirectTo` is the bare origin. This app uses HashRouter, so a fragment in
- * `redirectTo` would be the route, and implicit-grant tokens are appended as
- * a fragment after `redirectTo`.
+ * `redirectTo` is the bare origin. Implicit-grant tokens are appended as a
+ * fragment after `redirectTo`, so a path in `redirectTo` would collide with them.
  */
 
 export interface AuthorizeProbe {

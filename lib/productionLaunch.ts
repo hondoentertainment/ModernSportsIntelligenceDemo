@@ -5,7 +5,7 @@
  * @see docs/PRODUCTION_ROLLOUT_PHASES.md Phase 1.5
  */
 
-/** HashRouter paths (without # prefix) that are production-grade for first launch. */
+/** Paths that are production-grade for first launch. */
 export const MVP_LAUNCH_ROUTES = [
   '/login',
   '/signup',

@@ -7,7 +7,7 @@ test.describe('Field companion and grading tracker', () => {
   });
 
   test('prices a cert, opens the shopping list, and recaps the show', async ({ page }) => {
-    await page.goto('/#/card-show-mode');
+    await page.goto('/card-show-mode');
     const floor = page.getByRole('region', { name: 'Floor companion' });
     await expect(page.getByRole('heading', { name: /card show field mode/i })).toBeVisible();
     await expect(floor.getByRole('heading', { name: /floor companion/i })).toBeVisible();
@@ -30,7 +30,7 @@ test.describe('Field companion and grading tracker', () => {
   });
 
   test('marks a grading return on the demo book', async ({ page }) => {
-    await page.goto('/#/grading');
+    await page.goto('/grading');
     await expect(page.getByRole('heading', { name: /grading tracker/i })).toBeVisible();
     await expect(page.locator('#main-content').getByRole('status').filter({ hasText: /^demo$/i })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Julio Rodriguez' })).toBeVisible();
@@ -44,7 +44,7 @@ test.describe('Field companion and grading tracker', () => {
   });
 
   test('serves the show list from the service worker while offline', async ({ page, context }) => {
-    await page.goto('/#/card-show-mode');
+    await page.goto('/card-show-mode');
     await page.evaluate(async () => {
       await navigator.serviceWorker.register('/sw.js');
       await navigator.serviceWorker.ready;

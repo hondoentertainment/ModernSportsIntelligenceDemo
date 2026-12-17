@@ -16,7 +16,8 @@ function publicReachCleanUrls(): Plugin {
         const directory =
           pathname === '/c' ||
           (pathname.startsWith('/c/') && !pathname.endsWith('/')) ||
-          pathname === '/market-brief';
+          pathname === '/market-brief' ||
+          pathname === '/how-we-price';
         if (directory && !pathname.includes('.')) req.url = `${pathname}/${search}`;
         next();
       });
