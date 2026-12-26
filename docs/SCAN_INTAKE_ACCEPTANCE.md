@@ -19,3 +19,19 @@ Demo catalog photo matching is synthetic, not real image recognition. Public dem
 - [ ] Exercise a failed inventory write and retry. Confirm only a successfully saved card leaves the queue, and a retry does not create a second copy.
 
 For CardDugout, compare a small manually verified batch against the export and count mismatched variants, duplicate slab identifiers, missing rows and placement errors. Do not automate card movement until this physical test passes.
+
+## Dealer workbench increment (draft pilot)
+
+- Capture or upload a card photo and explicitly request AI recognition, then independently review the printed identity. Unreadable variant details remain unknown. Demo users do not send photos to an AI service.
+- Confirm the six exact identity fields before requesting recent sold comparables. The Card Hedge commercial endpoint is server-only and disabled until licensing and credentials are verified. The old GET endpoint remains an offline stub, and the new pilot is blocked in Vercel production. Enable only within an access-controlled preview after agreeing to a cost cap.
+- Export the versioned expected CardDugout JSON manifest; after a manual physical count, import an observed manifest with the same record IDs. Verify missing cards, unexpected cards, wrong variants, certificates, and slots. Import is read-only and does not control a physical sorter.
+- Review duplicate and incomplete identity exceptions, copy listing drafts, and review portfolio attribution. No listings are posted and no market values are written automatically.
+- Export a pilot scorecard with a physical count, elapsed minutes, match coverage, and exceptions. Do not start billing or enroll customers using this scorecard.
+
+### Remaining operational acceptance
+
+1. Test actual front and slab photographs on a signed-in physical device, including glare, unreadable numbers, and lookalike parallels.
+2. Obtain licensed data access and verify provider currency, identity, grade, sold dates, evidence links, coverage, and rate limits against real results. The adapter intentionally rejects ambiguous responses.
+3. Validate the handoff against actual CardDugout hardware and reconcile independent physical counts. A JSON contract alone is not a hardware integration.
+4. Run full CI including dependency audit and browser tests; resolve security findings without suppressing the gate.
+5. Measure precision, false acceptance, time per card and count accuracy with consenting pilot dealers before introducing subscription billing.

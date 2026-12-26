@@ -109,6 +109,44 @@ test.describe('Scan intake, deals, and weekly intelligence', () => {
     await expect(page.getByRole('form', { name: 'Add scanned card' })).toHaveCount(0);
   });
 
+  test('reviews manual identity, exports a physical manifest and reconciles it without live sales', async ({ page }) => {
+    await page.goto('/scan-intake');
+    await page.getByRole('button', { name: 'Enter printed identity' }).click();
+    const review = page.getByRole('region', { name: 'Review card identity' });
+    await review.getByLabel('Player', { exact: true }).fill('Pilot Collector Sample');
+    await review.getByLabel('Release year', { exact: true }).fill('2024');
+    await review.getByLabel('Manufacturer', { exact: true }).fill('Topps');
+    await review.getByLabel('Set / product', { exact: true }).fill('Chrome');
+    await review.getByLabel('Parallel / variation', { exact: true }).fill('Refractor');
+    await review.getByLabel('Card number', { exact: true }).fill('99');
+    await review.getByLabel('Sport', { exact: true }).selectOption('Baseball');
+    await review.getByLabel('League', { exact: true }).selectOption('MLB');
+    await review.getByLabel('Grader', { exact: true }).selectOption('Raw');
+    await review.getByRole('checkbox').check();
+    await review.getByRole('button', { name: 'Use reviewed identity' }).click();
+    await page.getByLabel('Purchase price').fill('12');
+    await page.getByLabel('Box / slot (optional)').fill('Pilot / 1');
+    await page.getByRole('button', { name: 'Add to queue' }).click();
+    await expect(page.getByRole('region', { name: 'Bulk add queue' })).toContainText('Pilot Collector Sample');
+    await page.getByRole('link', { name: 'Open dealer workbench' }).click();
+    await expect(page.getByRole('heading', { name: 'Dealer workbench' })).toBeVisible();
+    await page.getByLabel('Find a card or slot').fill('Pilot Collector Sample');
+    await expect(page.getByLabel('Dealer listing title')).toHaveValue(/Pilot Collector Sample/);
+    await expect(page.getByText('Live pricing is disabled in the demo.')).toBeVisible();
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export CardDugout expected manifest' }).click();
+    const download = await downloadPromise;
+    const path = await download.path();
+    expect(path).toBeTruthy();
+    const manifest = JSON.parse(await readFile(path!, 'utf8'));
+    const record = manifest.records.find((row: { label: string }) => row.label.includes('Pilot Collector Sample'));
+    expect(record.location).toBe('Pilot / 1');
+    await page.getByLabel('Observed physical manifest').setInputFiles({
+      name: 'observed.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...manifest, records: [record] })),
+    });
+    await expect(page.getByText(/1 confirmed matches/)).toBeVisible();
+  });
+
   test('filters the deals feed and opens the weekly report', async ({ page }) => {
     await page.goto('/deals');
     await expect(page.getByRole('heading', { name: /deals/i })).toBeVisible({ timeout: 20_000 });

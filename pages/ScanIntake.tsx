@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { lazy, Suspense, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { Camera, QrCode, ShieldCheck } from 'lucide-react';
 import { MOCK_CARDS } from '../constants';
@@ -22,6 +22,7 @@ import {
   type IntakeDraftInput,
 } from '../lib/intake/intakeQueue';
 import { buildIntakeManifest } from '../lib/intake/intakeManifest';
+import type { CardIdentity } from '../lib/intake/cardIdentity';
 import {
   PHOTO_MATCH_DISCLOSURE,
   rankPhotoCandidates,
@@ -57,6 +58,7 @@ interface Selection {
   mock: boolean;
 }
 
+const IdentityReviewPanel = lazy(() => import('../components/intake/IdentityReviewPanel'));
 const DEMO_FRAME = 'demo-frame-msi-scan-intake-seed-v1-catalog';
 
 function selectionFromCard(
@@ -88,6 +90,10 @@ const ScanIntake: React.FC = () => {
   const [mode, setMode] = useState<Mode>('photo');
   const [CameraFeed, setCameraFeed] = useState<React.ComponentType<CameraProps> | null>(null);
   const [cameraOn, setCameraOn] = useState(false);
+  const [reviewPhoto, setReviewPhoto] = useState<string | null>(null);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewVersion, setReviewVersion] = useState(0);
+  const allowVision = !isBuildDemoMode() && !isPublicDemoSession();
   const [cameraNote, setCameraNote] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<PhotoCandidate[]>([]);
   const [compareIds, setCompareIds] = useState<string[]>([]);
@@ -150,10 +156,21 @@ const ScanIntake: React.FC = () => {
     }
   };
 
-  const onPhoto = (dataUrl: string) => {
+  const onPhoto = (dataUrl: string, demoFrame = false) => {
     if (fileLock.current || lookupLock.current) return;
     setSelection(null);
     setMessage(null);
+    setReviewOpen(false);
+    setReviewPhoto(null);
+    if (allowVision && !demoFrame) {
+      setCandidates([]);
+      setCompareIds([]);
+      setReviewPhoto(dataUrl);
+      setReviewVersion(v => v + 1);
+      setReviewOpen(true);
+      setCameraOn(false);
+      return;
+    }
     let ranked = rankPhotoCandidates(dataUrl);
     let label = PHOTO_MATCH_DISCLOSURE;
     if (ranked.length === 0) {
@@ -175,8 +192,18 @@ const ScanIntake: React.FC = () => {
     });
   };
 
+  const confirmReview = (identity: CardIdentity, analyzed: boolean) => {
+    if (fileLock.current || lookupLock.current) return;
+    recordProductEvent('first_scan');
+    applySelection({ ...identity, compUsd: 0, mock: false, honestyLabel: analyzed
+      ? 'AI-extracted and collector-reviewed printed identity. Not catalog, grade or cert verification.'
+      : 'Collector-entered and reviewed printed identity. Not catalog, grade or cert verification.' });
+  };
+
   const confirmCandidate = (candidate: PhotoCandidate, note: string) => {
     if (fileLock.current || lookupLock.current) return;
+    setReviewOpen(false);
+    setReviewPhoto(null);
     applySelection(selectionFromCard(candidate.card, note, true));
   };
 
@@ -391,8 +418,7 @@ const ScanIntake: React.FC = () => {
           Scan <span className="text-brand-lime">& cert</span>
         </h1>
         <p className="text-sm text-slate-300">
-          Photograph a card, scan a slab barcode, or look up a PSA, BGS, or SGC cert. Matches and
-          certs on this page are seeded demo data.
+          Photograph a card, review printed identity, scan a slab barcode, or look up a PSA, BGS, or SGC cert. Seed catalog results remain labeled as demo.
         </p>
         <p className="text-xs leading-relaxed text-slate-400">{PHOTO_MATCH_DISCLOSURE}</p>
       </header>
@@ -412,7 +438,7 @@ const ScanIntake: React.FC = () => {
             aria-selected={mode === id}
             disabled={busy || filing}
             onClick={() => {
-              if (mode !== id) setSelection(null);
+              if (mode !== id) { setSelection(null); setReviewOpen(false); setReviewPhoto(null); }
               setMode(id);
               setCameraOn(false);
             }}
@@ -443,11 +469,27 @@ const ScanIntake: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => onPhoto(DEMO_FRAME)}
+            onClick={() => onPhoto(DEMO_FRAME, true)}
             className="ml-2 inline-flex min-h-[44px] items-center rounded-xl border border-slate-700 px-4 text-sm font-bold text-white"
           >
             Match a demo frame
           </button>
+          <button type="button" onClick={() => { setReviewPhoto(null); setCandidates([]); setCompareIds([]); setSelection(null); setReviewVersion(v => v + 1); setReviewOpen(true); }}
+            className="min-h-11 rounded-xl border border-slate-700 px-4 text-sm font-bold text-white">
+            Enter printed identity
+          </button>
+          {allowVision && <label className="block text-xs text-slate-300">
+            Choose card photo (JPEG, PNG or WebP)
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="block w-full py-2 text-sm" onChange={event => {
+              const file = event.target.files?.[0];
+              if (!file) return;
+              if (file.size > 2_000_000) { setCameraNote('Choose a photo under 2 MB.'); return; }
+              const reader = new FileReader();
+              reader.onload = () => { if (typeof reader.result === 'string') onPhoto(reader.result); };
+              reader.onerror = () => setCameraNote('Could not read the photo.');
+              reader.readAsDataURL(file);
+            }} />
+          </label>}
           {cameraNote && <p className="text-sm text-amber-200">{cameraNote}</p>}
           {cameraOn && CameraFeed && <CameraFeed isActive onCapture={onPhoto} />}
           {candidates.length > 0 && (
@@ -649,6 +691,11 @@ const ScanIntake: React.FC = () => {
         </section>
       )}
 
+      {mode === 'photo' && reviewOpen && (
+        <Suspense fallback={<p className="text-sm text-slate-300">Opening identity review…</p>}>
+          <IdentityReviewPanel key={reviewVersion} photo={reviewPhoto} allowVision={allowVision} onConfirm={confirmReview} onInvalidate={() => setSelection(null)} />
+        </Suspense>
+      )}
       {selection && (
         <form
           aria-label="Add scanned card"
@@ -818,6 +865,7 @@ const ScanIntake: React.FC = () => {
             ))}
           </ul>
         )}
+        <Link to="/dealer-workbench" className="mr-4 inline-flex min-h-[44px] items-center text-sm font-bold text-brand-lime">Open dealer workbench</Link>
         <Link
           to="/deals"
           className="inline-flex min-h-[44px] items-center text-sm font-bold text-brand-lime"

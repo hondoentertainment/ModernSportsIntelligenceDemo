@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import CopyField from '../components/decision/CopyField';
 import OutlookBands from '../components/decision/OutlookBands';
 import { NOT_FINANCIAL_ADVICE, sellQuote } from '../lib/decision/sellSide';
@@ -24,6 +24,7 @@ const SellSideDesk: React.FC = () => {
         <h1 className="font-bebas text-5xl tracking-wider text-white">Sell desk</h1>
         <p className="text-sm leading-relaxed text-slate-300">{DEMO_COMPS_DISCLOSURE}</p>
         <p className="text-sm font-semibold text-amber-200">{NOT_FINANCIAL_ADVICE}</p>
+        <Link to="/dealer-workbench" className="text-sm font-bold text-brand-lime">Prepare a listing from your actual inventory</Link>
       </header>
 
       <label className="block space-y-2" htmlFor="sell-card">

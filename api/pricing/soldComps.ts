@@ -1,8 +1,8 @@
 /**
  * GET /api/pricing/sold-comps
  * Demo tape is returned in-process. Licensed sources return `not_configured`.
- * This file is the only place that may read comps-source keys. It does not
- * send them anywhere and does not call the network.
+ * This file is the only place that may read comps-source keys. The legacy
+ * GET still never calls the network; the gated POST consumes the pilot key.
  */
 import { z } from 'zod';
 import { readCardHedge, readDemoComps, readEbayMarketplaceInsights } from '../../lib/pricing/soldTape/adapters.js';
@@ -40,6 +40,12 @@ function one(value: QueryValue): string | undefined {
 function envSet(name: string): boolean {
   const value = process.env[name];
   return typeof value === 'string' && value.trim().length > 0;
+}
+
+/** Server-only credential for the explicitly enabled licensed review pilot. */
+export function licensedCardHedgeKey(): string | null {
+  if (process.env.MSI_CARD_HEDGE_LICENSED_PILOT !== 'true' || process.env.VERCEL_ENV === 'production') return null;
+  return process.env[SOURCE_ENV.card_hedge]?.trim() || null;
 }
 
 export default function handler(req: ApiRequest, res: ApiResponse): unknown {
