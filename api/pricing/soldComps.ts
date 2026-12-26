@@ -44,8 +44,16 @@ function envSet(name: string): boolean {
 
 /** Server-only credential for the explicitly enabled licensed review pilot. */
 export function licensedCardHedgeKey(): string | null {
-  if (process.env.MSI_CARD_HEDGE_LICENSED_PILOT !== 'true' || process.env.VERCEL_ENV === 'production') return null;
+  const branch = process.env.MSI_CARD_HEDGE_PILOT_BRANCH?.trim();
+  if (process.env.MSI_CARD_HEDGE_LICENSED_PILOT !== 'true' || process.env.VERCEL_ENV !== 'preview' ||
+      !branch || process.env.VERCEL_GIT_COMMIT_REF !== branch) return null;
   return process.env[SOURCE_ENV.card_hedge]?.trim() || null;
+}
+
+/** Explicit account allowlist for the access-controlled commercial preview only. */
+export function isLicensedCardHedgePilotUser(userId: string | null): boolean {
+  if (!userId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) return false;
+  return (process.env.MSI_CARD_HEDGE_PILOT_USER_IDS ?? '').split(',').map(id => id.trim().toLowerCase()).includes(userId.toLowerCase());
 }
 
 export default function handler(req: ApiRequest, res: ApiResponse): unknown {

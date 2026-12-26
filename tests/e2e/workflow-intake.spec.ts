@@ -110,6 +110,7 @@ test.describe('Scan intake, deals, and weekly intelligence', () => {
   });
 
   test('reviews manual identity, exports a physical manifest and reconciles it without live sales', async ({ page }) => {
+    test.setTimeout(60_000);
     await page.goto('/scan-intake');
     await page.getByRole('button', { name: 'Enter printed identity' }).click();
     const review = page.getByRole('region', { name: 'Review card identity' });
@@ -145,6 +146,35 @@ test.describe('Scan intake, deals, and weekly intelligence', () => {
       name: 'observed.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...manifest, records: [record] })),
     });
     await expect(page.getByText(/1 confirmed matches/)).toBeVisible();
+    await page.getByRole('link', { name: 'Dealer pilot lab' }).click();
+    await expect(page.getByRole('heading', { name: 'Dealer pilot lab' })).toBeVisible();
+    await expect(page.getByText(/Live photo benchmarking is unavailable in demo mode/)).toBeVisible();
+    const bench = page.getByRole('region', { name: 'CardDugout physical trial' });
+    await bench.getByLabel('Expected physical manifest').setInputFiles({
+      name: 'expected.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...manifest, records: [record] })),
+    });
+    await bench.getByLabel('Observed label / record ID').fill(record.recordId);
+    await bench.getByLabel('Observed tray / slot').fill('Pilot / 1');
+    await bench.getByLabel('Observed Player', { exact: true }).fill('Pilot Collector Sample');
+    await bench.getByLabel('Observed Release year', { exact: true }).fill('2024');
+    await bench.getByLabel('Observed Manufacturer', { exact: true }).fill('Topps');
+    await bench.getByLabel('Observed Set / product', { exact: true }).fill('Chrome');
+    await bench.getByLabel('Observed Parallel / variation', { exact: true }).fill('Refractor');
+    await bench.getByLabel('Observed Card number', { exact: true }).fill('99');
+    await bench.getByLabel('Observed Sport', { exact: true }).selectOption('Baseball');
+    await bench.getByLabel('Observed League', { exact: true }).selectOption('MLB');
+    await bench.getByLabel('Observed Grader', { exact: true }).selectOption('Raw');
+    await bench.getByRole('checkbox', { name: /I inspected this physical copy/ }).check();
+    await bench.getByRole('button', { name: 'Record physical observation' }).click();
+    await expect(bench.getByText('1/1 confirmed · 1 observations · 0 review flags')).toBeVisible();
+    await bench.getByLabel('Actual count duration (minutes)').fill('1');
+    const scorePromise = page.waitForEvent('download');
+    await bench.getByRole('button', { name: 'Export count scorecard (aggregate only)' }).click();
+    const score = await scorePromise;
+    const scorePath = await score.path();
+    expect(scorePath).toBeTruthy();
+    const report = JSON.parse(await readFile(scorePath!, 'utf8'));
+    expect(report).toMatchObject({ demo: true, confirmed: 1, fullReconciliation: true, confirmedCardsPerHour: 60 });
   });
 
   test('filters the deals feed and opens the weekly report', async ({ page }) => {

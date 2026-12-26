@@ -35,3 +35,25 @@ For CardDugout, compare a small manually verified batch against the export and c
 3. Validate the handoff against actual CardDugout hardware and reconcile independent physical counts. A JSON contract alone is not a hardware integration.
 4. Run full CI including dependency audit and browser tests; resolve security findings without suppressing the gate.
 5. Measure precision, false acceptance, time per card and count accuracy with consenting pilot dealers before introducing subscription billing.
+
+## Operational pilot lab
+
+Open `/dealer-pilot` from the dealer workbench in the protected preview.
+
+1. Consent to using your own or authorized photos through the configured AI provider. Use a phone camera and at least 50 distinct low-value sleeved cards. Include similar parallels (including ambiguous variations), raw cards, and graded slabs. Independently check and enter all six printed identity fields and grade before recognition; ground truth is frozen during each attempt.
+2. Measure a manual identification baseline for the same card. Record actual photo capture plus independent review/correction time, excluding the measured AI wait. Record failures as unavailable and failed final physical reviews as rejected. No failed attempt becomes a sample success.
+3. Export the redacted recognition report before leaving the session. It contains field categories, outcomes, and timings, not card identities or photos. Proposed engineering gates: at least 50 distinct specimens, 95% initial exact identity (including grade), no rejected or unavailable samples, and assisted time below manual time. These are acceptance criteria, not achieved results.
+4. Export an expected CardDugout manifest in the workbench. Label each physical copy with its record ID and place it in a hand-indexed tray. Enter or use a keyboard-wedge scanner for actual IDs and slab certificates; independently observe the actual printed variant and location. Unknown variants and missing graded certificates cannot be confirmed. Wrong or duplicate IDs, slots and certificates are retained for review.
+5. Export the observed manifest and aggregate reconciliation scorecard. Confirm every expected card independently, with no unresolved exceptions. The manual hand-indexed prototype has no motor, firmware, or device transport yet; do not treat this trial as physical hardware integration.
+6. Invite an informed, consenting dealer to repeat the same workflow. Agree on permissible evidence, time/cost caps and pilot exit criteria; no automatic billing or account enrollment.
+
+### Card Hedge limited preview activation
+
+Do not activate without commercial API entitlement, a provider-side quota or spending cap, and consenting pilot accounts. Set the following server-only Vercel variables for only the protected pilot preview branch. The endpoint refuses production, other preview branches, accounts outside the explicit allowlist, automation secrets, and missing configuration.
+
+- `CARD_HEDGE_API_KEY`: provision the licensed credential directly in Vercel Secrets; never include it in code, exports, or messages.
+- `MSI_CARD_HEDGE_LICENSED_PILOT`: `true` only once entitlement and quota are verified.
+- `MSI_CARD_HEDGE_PILOT_BRANCH`: exact protected preview Git branch.
+- `MSI_CARD_HEDGE_PILOT_USER_IDS`: comma-separated verified Supabase pilot account UUIDs. Do not use email addresses.
+
+Use a separate preview data environment and leave Vercel Deployment Protection on. Verify distinct evidence links, grade, currency, dates, exact variant and provider coverage on authorized queries before any release. In-process per-account throttling is not a global spending cap. Disable the pilot flag after the trial and redeploy the preview so subsequent requests use the disabled configuration. No production activation, account enrollment, automated marketplace posting, or payment is part of this build.

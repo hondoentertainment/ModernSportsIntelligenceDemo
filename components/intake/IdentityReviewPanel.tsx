@@ -75,17 +75,17 @@ export default function IdentityReviewPanel({ photo, allowVision, onConfirm, onI
         <input className={fieldClass} disabled={isBusy} type={field === 'year' ? 'number' : 'text'} value={String(evidence[field] ?? '')} onChange={event => update(field, field === 'year' ? Number(event.target.value) : event.target.value)} />
       </label>)}
       <label className="space-y-1 text-xs text-slate-300">Sport
-        <select className={fieldClass} disabled={isBusy} value={String(evidence.sport ?? '')} onChange={e => update('sport', e.target.value)}>
+        <select aria-label="Sport" className={fieldClass} disabled={isBusy} value={String(evidence.sport ?? '')} onChange={e => update('sport', e.target.value)}>
           <option value="">Choose sport</option>{identitySports.map(s => <option key={s}>{s}</option>)}
         </select>
       </label>
       <label className="space-y-1 text-xs text-slate-300">League
-        <select className={fieldClass} disabled={isBusy} value={String(evidence.league ?? '')} onChange={e => update('league', e.target.value)}>
+        <select aria-label="League" className={fieldClass} disabled={isBusy} value={String(evidence.league ?? '')} onChange={e => update('league', e.target.value)}>
           <option value="">Choose league</option>{identityLeagues.map(s => <option key={s}>{s}</option>)}
         </select>
       </label>
       <label className="space-y-1 text-xs text-slate-300">Grader
-        <select className={fieldClass} disabled={isBusy} value={evidence.gradingCompany === null && evidence.grade === 'Raw' ? 'Raw' : String(evidence.gradingCompany ?? '')} onChange={e => {
+        <select aria-label="Grader" className={fieldClass} disabled={isBusy} value={evidence.gradingCompany === null && evidence.grade === 'Raw' ? 'Raw' : String(evidence.gradingCompany ?? '')} onChange={e => {
           setEvidence(prev => ({ ...prev, gradingCompany: e.target.value === 'Raw' ? null : e.target.value, grade: e.target.value === 'Raw' ? 'Raw' : '' }));
           setConfirmed(false);
           onInvalidate();

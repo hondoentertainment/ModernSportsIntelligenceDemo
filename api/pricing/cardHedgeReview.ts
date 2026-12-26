@@ -1,9 +1,9 @@
 import { cardIdentitySchema, exactVariantKey, gradeLabel } from '../../lib/intake/cardIdentity.js';
 import { emptySales, reviewedCardQuery, reviewProviderSales } from '../../lib/pricing/reviewedSales.js';
-import { licensedCardHedgeKey } from './soldComps.js';
+import { isLicensedCardHedgePilotUser, licensedCardHedgeKey } from './soldComps.js';
 import { setApiCorsHeaders } from '../lib/httpProduction.js';
-import { checkRateLimit, clientKeyFromRequest } from '../lib/rateLimit.js';
-import { isServerApiAuthConfigured, respondApiAuthMisconfigured, verifyServerApiAuth } from '../lib/verifyServerApiAuth.js';
+import { checkRateLimit } from '../lib/rateLimit.js';
+import { getAuthenticatedSupabaseUserId, isServerApiAuthConfigured, respondApiAuthMisconfigured, verifyServerApiAuth } from '../lib/verifyServerApiAuth.js';
 
 type Request = { method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined>; socket?: { remoteAddress?: string | null } };
 type Response = { setHeader: (name: string, value: string) => void; status: (code: number) => { json: (body: object) => unknown; end?: () => void } };
@@ -24,7 +24,13 @@ export default async function handler(req: Request, res: Response) {
   if (!key) {
     return res.status(200).json(emptySales('not_configured', 'Card Hedge commercial pilot is not enabled in this preview environment. No request was sent.'));
   }
-  const rate = checkRateLimit(`card-hedge-review:${clientKeyFromRequest(req)}`, 6, 60_000);
+  const userId = await getAuthenticatedSupabaseUserId(req);
+  if (!userId || !isLicensedCardHedgePilotUser(userId)) {
+    return res.status(403).json({ error: 'This account is not enrolled in the licensed preview pilot.' });
+  }
+  // Per verified account (not a caller-controlled IP header). Provider quota
+  // must also enforce a hard spending limit before the flag is enabled.
+  const rate = checkRateLimit(`card-hedge-review:${userId}`, 6, 60_000);
   if (rate.limited) {
     res.setHeader('Retry-After', String(rate.retryAfterSec));
     return res.status(429).json({ error: 'Sales lookup rate limit; try again later.' });

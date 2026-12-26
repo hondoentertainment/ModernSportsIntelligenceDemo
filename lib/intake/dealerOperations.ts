@@ -122,6 +122,18 @@ export function placementIssues(manifest: DugoutManifest): ReconciliationIssue[]
     };
     duplicate(ids, row.recordId, 'Duplicate record ID');
     if (!row.variantKey) add('Exact variant not established');
+    else {
+      // The v1 variant key includes grader as its seventh part. A graded copy
+      // without a recorded certificate cannot establish physical identity.
+      try {
+        const key: unknown = JSON.parse(row.variantKey);
+        if (!Array.isArray(key) || key.length !== 8 || !key.every(knownIdentityField) ||
+            (key[6] === 'raw') !== (key[7] === 'raw')) add('Unrecognized variant key');
+        else if (key[6] !== 'raw' && !row.slabKey) add('Graded copy has no recorded certificate');
+      } catch {
+        add('Unrecognized variant key');
+      }
+    }
     const slab = row.slabKey ? normalizeIdentity(row.slabKey) : null;
     if (slab) duplicate(slabs, slab, 'Duplicate slab certificate');
     const slot = row.location ? normalizeIdentity(row.location) : null;

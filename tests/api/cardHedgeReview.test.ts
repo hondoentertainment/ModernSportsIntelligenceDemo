@@ -4,7 +4,8 @@ import handler from '../../api/pricing/cardHedgeReview';
 vi.mock('../../api/lib/verifyServerApiAuth.js', () => ({
   isServerApiAuthConfigured: () => true,
   respondApiAuthMisconfigured: vi.fn(),
-  verifyServerApiAuth: async (req: { headers?: Record<string, string> }) => req.headers?.authorization === 'Bearer test-pilot',
+  verifyServerApiAuth: async (req: { headers?: Record<string, string> }) => ['Bearer test-pilot', 'Bearer other-account', 'Bearer automation'].includes(req.headers?.authorization ?? ''),
+  getAuthenticatedSupabaseUserId: async (req: { headers?: Record<string, string> }) => req.headers?.authorization === 'Bearer test-pilot' ? '12da70d1-3a12-4e21-8bc2-1e1234567890' : req.headers?.authorization === 'Bearer other-account' ? '24da70d1-3a12-4e21-8bc2-1e1234567890' : null,
 }));
 vi.mock('../../api/lib/rateLimit.js', () => ({
   checkRateLimit: () => ({ limited: false }),
@@ -23,6 +24,9 @@ describe('licensed sales pilot', () => {
   beforeEach(() => {
     vi.stubEnv('MSI_CARD_HEDGE_LICENSED_PILOT', 'false');
     vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('VERCEL_GIT_COMMIT_REF', 'pilot-preview');
+    vi.stubEnv('MSI_CARD_HEDGE_PILOT_BRANCH', 'pilot-preview');
+    vi.stubEnv('MSI_CARD_HEDGE_PILOT_USER_IDS', '12da70d1-3a12-4e21-8bc2-1e1234567890');
     vi.stubEnv('CARD_HEDGE_API_KEY', 'test-only');
     vi.stubGlobal('fetch', vi.fn());
   });
@@ -42,6 +46,31 @@ describe('licensed sales pilot', () => {
     const res = response();
     await handler({ method: 'POST', body, headers: { authorization: 'Bearer test-pilot' } }, res);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ status: 'not_configured' }));
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it('blocks commercial requests from unapproved preview branches', async () => {
+    vi.stubEnv('MSI_CARD_HEDGE_LICENSED_PILOT', 'true');
+    vi.stubEnv('VERCEL_GIT_COMMIT_REF', 'different-preview');
+    const res = response();
+    await handler({ method: 'POST', body, headers: { authorization: 'Bearer test-pilot' } }, res);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ status: 'not_configured' }));
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it('blocks accounts outside the explicit pilot allowlist and shared automation credentials', async () => {
+    vi.stubEnv('MSI_CARD_HEDGE_LICENSED_PILOT', 'true');
+    for (const authorization of ['Bearer other-account', 'Bearer automation']) {
+      const res = response();
+      await handler({ method: 'POST', body, headers: { authorization } }, res);
+      expect(res.status).toHaveBeenCalledWith(403);
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it('fails closed when the allowlist is absent', async () => {
+    vi.stubEnv('MSI_CARD_HEDGE_LICENSED_PILOT', 'true');
+    vi.stubEnv('MSI_CARD_HEDGE_PILOT_USER_IDS', '');
+    const res = response();
+    await handler({ method: 'POST', body, headers: { authorization: 'Bearer test-pilot' } }, res);
+    expect(res.status).toHaveBeenCalledWith(403);
     expect(fetch).not.toHaveBeenCalled();
   });
   it('rejects incomplete identity before provider lookup', async () => {

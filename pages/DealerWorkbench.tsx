@@ -107,7 +107,7 @@ export default function DealerWorkbench() {
       <p className="text-xs font-bold uppercase tracking-widest text-brand-lime">Collector operations</p>
       <h1 className="font-bebas text-5xl text-white">Dealer workbench</h1>
       <p className="text-sm text-slate-300">{demo ? 'Demo / local book. Live sales requests are disabled.' : 'Your recorded collection and reviewed intake queue. No automatic listing or portfolio valuation writes.'}</p>
-      <div className="flex flex-wrap gap-4 text-sm font-bold text-brand-lime"><Link to="/scan-intake">Scan intake</Link><Link to="/collection">Collection</Link><Link to="/sell">Demo sell desk</Link></div>
+      <div className="flex flex-wrap gap-4 text-sm font-bold text-brand-lime"><Link to="/scan-intake">Scan intake</Link><Link to="/collection">Collection</Link><Link to="/sell">Demo sell desk</Link><Link to="/dealer-pilot">Dealer pilot lab</Link></div>
     </header>
     <section className={box} aria-label="Dealer inventory">
       <h2 className="text-lg font-bold text-white">Inventory &amp; placement</h2>
