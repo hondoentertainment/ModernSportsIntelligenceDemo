@@ -1,13 +1,16 @@
-import React, { useMemo, useState, useSyncExternalStore } from 'react';
+import React, { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { Camera, QrCode, ShieldCheck } from 'lucide-react';
 import { MOCK_CARDS } from '../constants';
-import { isPublicDemoSession } from '../lib/demoSession';
+import { isBuildDemoMode, isPublicDemoSession } from '../lib/demoSession';
 import { recordProductEvent } from '../lib/growth/productEvents';
 import { store } from '../lib/dal/syncStore';
 import { lookupSlabCert, type IntakeCompany } from '../lib/intake/certIntake';
 import {
   INTAKE_QUEUE_DISCLOSURE,
+  INTAKE_QUEUE_LIMIT,
+  intakeQueueIssue,
+  slabIdentity,
   enqueueIntake,
   intakeDraftToCard,
   newIntakeId,
@@ -18,6 +21,7 @@ import {
   todayIsoDate,
   type IntakeDraftInput,
 } from '../lib/intake/intakeQueue';
+import { buildIntakeManifest } from '../lib/intake/intakeManifest';
 import {
   PHOTO_MATCH_DISCLOSURE,
   rankPhotoCandidates,
@@ -80,7 +84,7 @@ function selectionFromCard(
 }
 
 const ScanIntake: React.FC = () => {
-  const { addCard } = useSupabaseInventory();
+  const { addCard, inventory, loading } = useSupabaseInventory();
   const [mode, setMode] = useState<Mode>('photo');
   const [CameraFeed, setCameraFeed] = useState<React.ComponentType<CameraProps> | null>(null);
   const [cameraOn, setCameraOn] = useState(false);
@@ -94,10 +98,15 @@ const ScanIntake: React.FC = () => {
   const [identifier, setIdentifier] = useState('');
   const [lookupNote, setLookupNote] = useState<string | null>(null);
   const [grade, setGrade] = useState('10');
+  const [parallel, setParallel] = useState('');
   const [price, setPrice] = useState('');
+  const [storageLocation, setStorageLocation] = useState('');
   const [purchaseDate, setPurchaseDate] = useState(todayIsoDate());
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [filing, setFiling] = useState(false);
+  const lookupLock = useRef(false);
+  const fileLock = useRef(false);
   const barcodeReady = isBarcodeDetectionSupported();
 
   const queueStamp = useSyncExternalStore(
@@ -124,6 +133,9 @@ const ScanIntake: React.FC = () => {
   const applySelection = (next: Selection) => {
     setSelection(next);
     setGrade(next.grade);
+    setParallel(next.parallel);
+    setPrice('');
+    setStorageLocation('');
     setMessage(null);
   };
 
@@ -139,6 +151,9 @@ const ScanIntake: React.FC = () => {
   };
 
   const onPhoto = (dataUrl: string) => {
+    if (fileLock.current || lookupLock.current) return;
+    setSelection(null);
+    setMessage(null);
     let ranked = rankPhotoCandidates(dataUrl);
     let label = PHOTO_MATCH_DISCLOSURE;
     if (ranked.length === 0) {
@@ -161,17 +176,23 @@ const ScanIntake: React.FC = () => {
   };
 
   const confirmCandidate = (candidate: PhotoCandidate, note: string) => {
+    if (fileLock.current || lookupLock.current) return;
     applySelection(selectionFromCard(candidate.card, note, true));
   };
 
   const onBarcode = (value: string) => {
+    if (fileLock.current || lookupLock.current) return;
     setIdentifier(value);
     setCameraOn(false);
     void runLookup(value, company);
   };
 
   const runLookup = async (raw: string, requested: IntakeCompany) => {
+    if (lookupLock.current || fileLock.current) return;
+    lookupLock.current = true;
     setBusy(true);
+    setSelection(null);
+    setMessage(null);
     setLookupNote(null);
     try {
       const result = await lookupSlabCert(raw, requested);
@@ -184,102 +205,183 @@ const ScanIntake: React.FC = () => {
       applySelection(
         selectionFromCard(result.card, result.honestyLabel, result.mock, result.certNumber)
       );
+    } catch {
+      setMessage('Lookup failed. Try again or use manual catalog search.');
     } finally {
+      lookupLock.current = false;
       setBusy(false);
     }
   };
 
   const buildInput = (id: string): { draft: IntakeDraftInput | null; error: string | null } => {
     if (!selection) return { draft: null, error: 'Pick a card first.' };
-    const purchasePrice = Number(price);
+    const purchasePrice = price.trim() ? Number(price) : Number.NaN;
+    const reviewedGrade = grade.trim() || selection.grade;
+    const reviewedParallel = parallel.trim() || 'Unknown';
     return parseIntakeDraft({
       id,
       player: selection.player,
       year: selection.year,
       manufacturer: selection.manufacturer,
       set: selection.set,
+      parallel: reviewedParallel,
+      storageLocation: storageLocation.trim() || undefined,
       cardNumber: selection.cardNumber,
       sport: selection.sport,
       league: selection.league,
-      grade: grade.trim() || selection.grade,
+      grade: reviewedGrade,
       gradingCompany: selection.gradingCompany,
       certNumber: selection.certNumber,
       purchasePrice,
       purchaseDate,
-      compUsd: selection.compUsd,
+      compUsd: reviewedGrade === selection.grade && reviewedParallel === selection.parallel ? selection.compUsd : 0,
       honestyLabel: selection.honestyLabel,
       mock: selection.mock,
     });
   };
 
-  const fileOne = async (draft: IntakeDraftInput) => {
-    if (isPublicDemoSession()) {
-      setMessage(
-        `${draft.player} stays in the queue. The public demo book is read-only until you sign up.`
-      );
-      return;
+  const duplicateHolding = (draft: IntakeDraftInput) => {
+    const identity = slabIdentity(draft);
+    return Boolean(identity && inventory.some(card =>
+      card.id !== draft.id && card.status !== 'sold' && slabIdentity(card) === identity
+    ));
+  };
+
+  const queueDraft = (draft: IntakeDraftInput): boolean => {
+    if (duplicateHolding(draft) && !isPublicDemoSession()) {
+      setMessage('That grading company and cert are already in your collection.');
+      return false;
     }
-    const card = intakeDraftToCard(draft);
-    const saved = await addCard(card);
-    if (!saved) {
-      setMessage(`${draft.player} was not saved. It stays in the queue so you can retry.`);
-      return;
+    const issue = intakeQueueIssue(draft, readIntakeQueue());
+    if (issue) {
+      setMessage(issue);
+      return false;
     }
-    recordProductEvent('first_card_added');
-    await new Promise(resolve => {
-      setTimeout(resolve, 0);
-    });
-    persistFiledCard(card, MOCK_CARDS);
-    removeIntake(draft.id);
-    setMessage(`Added ${draft.player} to the collection.`);
+    const rows = enqueueIntake(draft);
+    if (!rows.some(row => row.id === draft.id)) {
+      setMessage('Card was not queued. Review the fields and try again.');
+      return false;
+    }
+    setPrice('');
+    setStorageLocation('');
+    return true;
+  };
+
+  const fileOne = async (draft: IntakeDraftInput): Promise<boolean> => {
+    // An interrupted prior save may have completed before the queue row was removed.
+    if (inventory.some(card => card.id === draft.id)) {
+      removeIntake(draft.id);
+      return true;
+    }
+    if (duplicateHolding(draft)) {
+      setMessage(`${draft.player} has a cert already in your collection. The row stays queued for review.`);
+      return false;
+    }
+    const localDemo = isBuildDemoMode();
+    const card = intakeDraftToCard(draft, { includeDemoComp: localDemo });
+    try {
+      const saved = await addCard(card);
+      if (!saved) {
+        setMessage(`${draft.player} was not saved. It stays in the queue so you can retry.`);
+        return false;
+      }
+      recordProductEvent('first_card_added');
+      // Only the offline demo needs the seeded fallback book. Never mix it
+      // into the cache of a signed-in collector.
+      if (localDemo) {
+        await new Promise(resolve => {
+          setTimeout(resolve, 0);
+        });
+        persistFiledCard(card, MOCK_CARDS);
+      }
+      removeIntake(draft.id);
+      return true;
+    } catch {
+      setMessage(`${draft.player} could not be confirmed as saved. It stays queued for review.`);
+      return false;
+    }
+  };
+
+  const withFileLock = async (action: () => Promise<void>) => {
+    if (lookupLock.current || fileLock.current || loading) return;
+    fileLock.current = true;
+    setFiling(true);
+    try {
+      await action();
+    } finally {
+      fileLock.current = false;
+      setFiling(false);
+    }
   };
 
   const addToCollection = async () => {
-    const built = buildInput(newIntakeId());
-    if (!built.draft) {
-      setMessage(built.error);
-      return;
-    }
-    enqueueIntake(built.draft);
-    await fileOne(built.draft);
+    await withFileLock(async () => {
+      const built = buildInput(newIntakeId());
+      if (!built.draft) {
+        setMessage(built.error);
+        return;
+      }
+      if (!queueDraft(built.draft)) return;
+      if (isPublicDemoSession()) {
+        setMessage(`${built.draft.player} stays in the separate demo queue. The public demo book is read-only.`);
+        return;
+      }
+      if (await fileOne(built.draft)) {
+        setMessage(`Added ${built.draft.player} to the collection.`);
+      }
+    });
   };
 
   const addToQueue = () => {
+    if (lookupLock.current || fileLock.current || loading) return;
     const built = buildInput(newIntakeId());
     if (!built.draft) {
       setMessage(built.error);
       return;
     }
-    enqueueIntake(built.draft);
-    setMessage(`Queued ${built.draft.player}.`);
+    if (queueDraft(built.draft)) setMessage(`Queued ${built.draft.player}.`);
   };
 
   const fileQueue = async () => {
-    const rows = readIntakeQueue();
-    if (rows.length === 0) return;
-    if (isPublicDemoSession()) {
-      setMessage(
-        'Queue stays on this device. The public demo book is read-only until you sign up.'
-      );
-      return;
-    }
-    let filed = 0;
-    for (const row of rows) {
-      const card = intakeDraftToCard(row);
-      const saved = await addCard(card);
-      if (!saved) {
-        setMessage(`${row.player} was not saved. It stays in the queue so you can retry.`);
+    await withFileLock(async () => {
+      const rows = readIntakeQueue();
+      if (rows.length === 0) return;
+      if (isPublicDemoSession()) {
+        setMessage('Demo queue stays separate on this device. The public demo book is read-only.');
         return;
       }
-      recordProductEvent('first_card_added');
-      await new Promise(resolve => {
-        setTimeout(resolve, 0);
-      });
-      persistFiledCard(card, MOCK_CARDS);
-      removeIntake(row.id);
-      filed += 1;
-    }
-    setMessage(`Added ${filed} queued card${filed === 1 ? '' : 's'} to the collection.`);
+      let filed = 0;
+      const filedCerts = new Set<string>();
+      for (const row of rows) {
+        const { queuedAt: _queuedAt, ...draft } = row;
+        const reviewed = parseIntakeDraft(draft);
+        if (!reviewed.draft) {
+          setMessage(`${row.player}: ${reviewed.error} The row stays queued for review.`);
+          return;
+        }
+        const identity = slabIdentity(reviewed.draft);
+        if (identity && filedCerts.has(identity)) {
+          setMessage(`${row.player} has a duplicate queued cert. The row stays queued for review.`);
+          return;
+        }
+        if (!(await fileOne(reviewed.draft))) return;
+        if (identity) filedCerts.add(identity);
+        filed += 1;
+      }
+      setMessage(`Added ${filed} queued card${filed === 1 ? '' : 's'} to the collection.`);
+    });
+  };
+
+  const exportQueue = () => {
+    const csv = buildIntakeManifest(readIntakeQueue());
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `msi-intake-manifest-${todayIsoDate()}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
@@ -308,7 +410,9 @@ const ScanIntake: React.FC = () => {
             type="button"
             role="tab"
             aria-selected={mode === id}
+            disabled={busy || filing}
             onClick={() => {
+              if (mode !== id) setSelection(null);
               setMode(id);
               setCameraOn(false);
             }}
@@ -468,13 +572,17 @@ const ScanIntake: React.FC = () => {
           <input
             id="barcode-entry"
             value={identifier}
-            onChange={event => setIdentifier(event.target.value)}
+            disabled={busy || filing}
+            onChange={event => {
+              setIdentifier(event.target.value);
+              setSelection(null);
+            }}
             placeholder="12345678 or a PSA cert URL"
             className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white"
           />
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || filing}
             onClick={() => {
               void runLookup(identifier, company);
             }}
@@ -499,7 +607,11 @@ const ScanIntake: React.FC = () => {
           <select
             id="cert-company"
             value={company}
-            onChange={event => setCompany(event.target.value as IntakeCompany)}
+            disabled={busy || filing}
+            onChange={event => {
+              setCompany(event.target.value as IntakeCompany);
+              setSelection(null);
+            }}
             className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white"
           >
             <option value="PSA">PSA</option>
@@ -515,13 +627,17 @@ const ScanIntake: React.FC = () => {
           <input
             id="cert-number"
             value={identifier}
-            onChange={event => setIdentifier(event.target.value)}
+            disabled={busy || filing}
+            onChange={event => {
+              setIdentifier(event.target.value);
+              setSelection(null);
+            }}
             placeholder="12345678"
             className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white"
           />
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || filing}
             onClick={() => {
               void runLookup(identifier, company);
             }}
@@ -549,6 +665,20 @@ const ScanIntake: React.FC = () => {
             {selection.certNumber ? ` · cert ${selection.certNumber}` : ''}
           </p>
           <p className="text-xs leading-relaxed text-amber-200">{selection.honestyLabel}</p>
+          <label
+            className="block text-xs font-bold uppercase tracking-widest text-slate-400"
+            htmlFor="intake-parallel"
+          >
+            Parallel (review against the card)
+          </label>
+          <input
+            id="intake-parallel"
+            value={parallel}
+            onChange={event => setParallel(event.target.value)}
+            maxLength={80}
+            placeholder="Base, Silver, Refractor, or Unknown"
+            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white"
+          />
           <label
             className="block text-xs font-bold uppercase tracking-widest text-slate-400"
             htmlFor="intake-grade"
@@ -588,17 +718,33 @@ const ScanIntake: React.FC = () => {
             onChange={event => setPurchaseDate(event.target.value)}
             className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white"
           />
+          <label
+            className="block text-xs font-bold uppercase tracking-widest text-slate-400"
+            htmlFor="intake-location"
+          >
+            Box / slot (optional)
+          </label>
+          <input
+            id="intake-location"
+            value={storageLocation}
+            onChange={event => setStorageLocation(event.target.value)}
+            maxLength={80}
+            placeholder="e.g. Box 3 · Row B · Slot 12"
+            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white"
+          />
           <div className="flex flex-col gap-2 sm:flex-row">
             <button
               type="submit"
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl bg-brand-lime px-4 text-sm font-bold text-brand-charcoal"
+              disabled={busy || filing || loading}
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl bg-brand-lime px-4 text-sm font-bold text-brand-charcoal disabled:opacity-40"
             >
               Add to collection
             </button>
             <button
               type="button"
               onClick={addToQueue}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl border border-slate-700 px-4 text-sm font-bold text-white"
+              disabled={busy || filing || loading}
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl border border-slate-700 px-4 text-sm font-bold text-white disabled:opacity-40"
             >
               Add to queue
             </button>
@@ -615,20 +761,31 @@ const ScanIntake: React.FC = () => {
       <section aria-label="Bulk add queue" className="space-y-3">
         <div className="flex items-end justify-between gap-3">
           <h2 className="text-sm font-black uppercase tracking-widest text-brand-lime">
-            Queue · {queue.length}
+            Queue · {queue.length} / {INTAKE_QUEUE_LIMIT}
           </h2>
           <button
             type="button"
             onClick={() => {
               void fileQueue();
             }}
-            disabled={queue.length === 0}
+            disabled={queue.length === 0 || filing || busy || loading}
             className="inline-flex min-h-[44px] items-center rounded-xl border border-slate-700 px-3 text-xs font-bold text-white disabled:opacity-40"
           >
             Add queued to collection
           </button>
         </div>
         <p className="text-xs text-slate-400">{INTAKE_QUEUE_DISCLOSURE}</p>
+        <button
+          type="button"
+          disabled={queue.length === 0 || filing}
+          onClick={exportQueue}
+          className="inline-flex min-h-[44px] items-center rounded-xl border border-slate-700 px-3 text-xs font-bold text-white disabled:opacity-40"
+        >
+          Export queued cards CSV
+        </button>
+        <p className="text-xs text-slate-400">
+          The manifest includes the reviewed variant, slab cert, box / slot, purchase price and match disclosure.
+        </p>
         {queue.length === 0 ? (
           <p className="text-sm text-slate-400">Nothing queued.</p>
         ) : (
@@ -638,12 +795,21 @@ const ScanIntake: React.FC = () => {
                 key={row.id}
                 className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 px-3 py-2"
               >
-                <span className="text-sm text-white">
-                  {row.player} · {row.grade} · ${row.purchasePrice.toLocaleString()}
-                </span>
+                <div className="min-w-0 space-y-1">
+                  <p className="text-sm text-white">
+                    {row.player} · {row.grade} · ${row.purchasePrice.toLocaleString()} · {row.purchaseDate}
+                  </p>
+                  <p className="break-words text-xs text-slate-300">
+                    {row.year} {row.manufacturer} {row.set} · {row.parallel ?? 'Unknown parallel'} #{row.cardNumber}
+                    {row.gradingCompany && row.grade.toLowerCase() !== 'raw' && row.certNumber ? ` · ${row.gradingCompany} cert ${row.certNumber}` : ''}
+                  </p>
+                  {row.storageLocation && <p className="break-words text-xs text-slate-300">Box / slot: {row.storageLocation}</p>}
+                  <p className="text-xs text-amber-200">{row.honestyLabel}</p>
+                </div>
                 <button
                   type="button"
                   onClick={() => removeIntake(row.id)}
+                  disabled={filing}
                   className="inline-flex min-h-[44px] items-center text-xs font-bold text-slate-300"
                 >
                   Remove

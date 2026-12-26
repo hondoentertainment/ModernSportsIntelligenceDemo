@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import { enterDemoMode } from '../helpers/e2eAuth';
 
 test.describe('Scan intake, deals, and weekly intelligence', () => {
@@ -77,6 +78,35 @@ test.describe('Scan intake, deals, and weekly intelligence', () => {
     await expect(search).toContainText('Base');
     await search.getByRole('button').first().click();
     await expect(page.getByRole('heading', { level: 2, name: 'Shohei Ohtani' })).toBeVisible();
+  });
+
+  test('reviews the parallel and physical location, and exports the queued manifest', async ({ page }) => {
+    await page.goto('/scan-intake');
+    await page.getByLabel('Manual catalog search').fill('Jayson Tatum');
+    await page.getByRole('list', { name: 'Manual search results' }).getByRole('button', { name: /Jayson Tatum/ }).click();
+    await expect(page.getByLabel('Parallel (review against the card)')).toHaveValue('Silver');
+    await page.getByLabel('Parallel (review against the card)').fill('Silver Prizm');
+    await page.getByRole('button', { name: 'Add to queue' }).click();
+    await expect(page.getByText('Check purchasePrice before adding this card.')).toBeVisible();
+    await page.getByLabel('Purchase price').fill('100');
+    await page.getByLabel('Box / slot (optional)').fill('Box 3 / B-12');
+    await page.getByRole('button', { name: 'Add to queue' }).click();
+    const queue = page.getByRole('region', { name: 'Bulk add queue' });
+    await expect(queue).toContainText('Silver Prizm #281');
+    await expect(queue).toContainText('Box 3 / B-12');
+    const downloadPromise = page.waitForEvent('download');
+    await queue.getByRole('button', { name: 'Export queued cards CSV' }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/^msi-intake-manifest-.*\.csv$/);
+    const path = await download.path();
+    expect(path).toBeTruthy();
+    const csv = await readFile(path!, 'utf8');
+    expect(csv).toContain('Silver Prizm');
+    expect(csv).toContain('Box 3 / B-12');
+    expect(csv).toContain('Manual catalog search. Demo data only.');
+    await expect(queue).toContainText('Queue · 1 / 40');
+    await page.getByRole('tab', { name: 'Cert' }).click();
+    await expect(page.getByRole('form', { name: 'Add scanned card' })).toHaveCount(0);
   });
 
   test('filters the deals feed and opens the weekly report', async ({ page }) => {
