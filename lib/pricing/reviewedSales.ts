@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { exactVariantKey, gradeLabel, normalizeIdentity, normalizedNumber, type CardIdentity } from '../intake/cardIdentity';
+import { exactVariantKey, gradeLabel, normalizeIdentity, normalizedNumber, type CardIdentity } from '../intake/cardIdentity.js';
 
 export interface ReviewedSale {
   id: string;

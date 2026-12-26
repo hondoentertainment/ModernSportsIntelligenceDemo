@@ -4,8 +4,8 @@
  * `not_configured` and do not read keys or call the network.
  * Key checks live in `api/pricing/soldComps.ts` only.
  */
-import type { SoldComp, SoldCompSource } from './schema';
-import { DEMO_SOLD_COMPS } from './universe';
+import type { SoldComp, SoldCompSource } from './schema.js';
+import { DEMO_SOLD_COMPS } from './universe.js';
 
 export interface AdapterResult {
   status: 'ok' | 'not_configured';
