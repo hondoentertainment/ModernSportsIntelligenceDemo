@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import { enterDemoMode } from '../helpers/e2eAuth';
 
 test.describe('Scan intake, deals, and weekly intelligence', () => {
@@ -77,6 +78,103 @@ test.describe('Scan intake, deals, and weekly intelligence', () => {
     await expect(search).toContainText('Base');
     await search.getByRole('button').first().click();
     await expect(page.getByRole('heading', { level: 2, name: 'Shohei Ohtani' })).toBeVisible();
+  });
+
+  test('reviews the parallel and physical location, and exports the queued manifest', async ({ page }) => {
+    await page.goto('/scan-intake');
+    await page.getByLabel('Manual catalog search').fill('Jayson Tatum');
+    await page.getByRole('list', { name: 'Manual search results' }).getByRole('button', { name: /Jayson Tatum/ }).click();
+    await expect(page.getByLabel('Parallel (review against the card)')).toHaveValue('Silver');
+    await page.getByLabel('Parallel (review against the card)').fill('Silver Prizm');
+    await page.getByRole('button', { name: 'Add to queue' }).click();
+    await expect(page.getByText('Check purchasePrice before adding this card.')).toBeVisible();
+    await page.getByLabel('Purchase price').fill('100');
+    await page.getByLabel('Box / slot (optional)').fill('Box 3 / B-12');
+    await page.getByRole('button', { name: 'Add to queue' }).click();
+    const queue = page.getByRole('region', { name: 'Bulk add queue' });
+    await expect(queue).toContainText('Silver Prizm #281');
+    await expect(queue).toContainText('Box 3 / B-12');
+    const downloadPromise = page.waitForEvent('download');
+    await queue.getByRole('button', { name: 'Export queued cards CSV' }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/^msi-intake-manifest-.*\.csv$/);
+    const path = await download.path();
+    expect(path).toBeTruthy();
+    const csv = await readFile(path!, 'utf8');
+    expect(csv).toContain('Silver Prizm');
+    expect(csv).toContain('Box 3 / B-12');
+    expect(csv).toContain('Manual catalog search. Demo data only.');
+    await expect(queue).toContainText('Queue · 1 / 40');
+    await page.getByRole('tab', { name: 'Cert' }).click();
+    await expect(page.getByRole('form', { name: 'Add scanned card' })).toHaveCount(0);
+  });
+
+  test('reviews manual identity, exports a physical manifest and reconciles it without live sales', async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.goto('/scan-intake');
+    await page.getByRole('button', { name: 'Enter printed identity' }).click();
+    const review = page.getByRole('region', { name: 'Review card identity' });
+    await review.getByLabel('Player', { exact: true }).fill('Pilot Collector Sample');
+    await review.getByLabel('Release year', { exact: true }).fill('2024');
+    await review.getByLabel('Manufacturer', { exact: true }).fill('Topps');
+    await review.getByLabel('Set / product', { exact: true }).fill('Chrome');
+    await review.getByLabel('Parallel / variation', { exact: true }).fill('Refractor');
+    await review.getByLabel('Card number', { exact: true }).fill('99');
+    await review.getByLabel('Sport', { exact: true }).selectOption('Baseball');
+    await review.getByLabel('League', { exact: true }).selectOption('MLB');
+    await review.getByLabel('Grader', { exact: true }).selectOption('Raw');
+    await review.getByRole('checkbox').check();
+    await review.getByRole('button', { name: 'Use reviewed identity' }).click();
+    await page.getByLabel('Purchase price').fill('12');
+    await page.getByLabel('Box / slot (optional)').fill('Pilot / 1');
+    await page.getByRole('button', { name: 'Add to queue' }).click();
+    await expect(page.getByRole('region', { name: 'Bulk add queue' })).toContainText('Pilot Collector Sample');
+    await page.getByRole('link', { name: 'Open dealer workbench' }).click();
+    await expect(page.getByRole('heading', { name: 'Dealer workbench' })).toBeVisible();
+    await page.getByLabel('Find a card or slot').fill('Pilot Collector Sample');
+    await expect(page.getByLabel('Dealer listing title')).toHaveValue(/Pilot Collector Sample/);
+    await expect(page.getByText('Live pricing is disabled in the demo.')).toBeVisible();
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export CardDugout expected manifest' }).click();
+    const download = await downloadPromise;
+    const path = await download.path();
+    expect(path).toBeTruthy();
+    const manifest = JSON.parse(await readFile(path!, 'utf8'));
+    const record = manifest.records.find((row: { label: string }) => row.label.includes('Pilot Collector Sample'));
+    expect(record.location).toBe('Pilot / 1');
+    await page.getByLabel('Observed physical manifest').setInputFiles({
+      name: 'observed.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...manifest, records: [record] })),
+    });
+    await expect(page.getByText(/1 confirmed matches/)).toBeVisible();
+    await page.getByRole('link', { name: 'Dealer pilot lab' }).click();
+    await expect(page.getByRole('heading', { name: 'Dealer pilot lab' })).toBeVisible();
+    await expect(page.getByText(/Live photo benchmarking is unavailable in demo mode/)).toBeVisible();
+    const bench = page.getByRole('region', { name: 'CardDugout physical trial' });
+    await bench.getByLabel('Expected physical manifest').setInputFiles({
+      name: 'expected.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...manifest, records: [record] })),
+    });
+    await bench.getByLabel('Observed label / record ID').fill(record.recordId);
+    await bench.getByLabel('Observed tray / slot').fill('Pilot / 1');
+    await bench.getByLabel('Observed Player', { exact: true }).fill('Pilot Collector Sample');
+    await bench.getByLabel('Observed Release year', { exact: true }).fill('2024');
+    await bench.getByLabel('Observed Manufacturer', { exact: true }).fill('Topps');
+    await bench.getByLabel('Observed Set / product', { exact: true }).fill('Chrome');
+    await bench.getByLabel('Observed Parallel / variation', { exact: true }).fill('Refractor');
+    await bench.getByLabel('Observed Card number', { exact: true }).fill('99');
+    await bench.getByLabel('Observed Sport', { exact: true }).selectOption('Baseball');
+    await bench.getByLabel('Observed League', { exact: true }).selectOption('MLB');
+    await bench.getByLabel('Observed Grader', { exact: true }).selectOption('Raw');
+    await bench.getByRole('checkbox', { name: /I inspected this physical copy/ }).check();
+    await bench.getByRole('button', { name: 'Record physical observation' }).click();
+    await expect(bench.getByText('1/1 confirmed · 1 observations · 0 review flags')).toBeVisible();
+    await bench.getByLabel('Actual count duration (minutes)').fill('1');
+    const scorePromise = page.waitForEvent('download');
+    await bench.getByRole('button', { name: 'Export count scorecard (aggregate only)' }).click();
+    const score = await scorePromise;
+    const scorePath = await score.path();
+    expect(scorePath).toBeTruthy();
+    const report = JSON.parse(await readFile(scorePath!, 'utf8'));
+    expect(report).toMatchObject({ demo: true, confirmed: 1, fullReconciliation: true, confirmedCardsPerHour: 60 });
   });
 
   test('filters the deals feed and opens the weekly report', async ({ page }) => {

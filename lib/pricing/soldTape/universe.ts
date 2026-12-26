@@ -2,7 +2,7 @@
  * Seeded sold-comp tape. Every print is synthetic (`demo_synthetic`).
  * Book card ids match `data/prepopulatedCards.json` and `lib/analytics/demoTape.ts`.
  */
-import { DEMO_COMP_SOURCE, soldCompSchema, type Grader, type SoldComp } from './schema';
+import { DEMO_COMP_SOURCE, soldCompSchema, type Grader, type SoldComp } from './schema.js';
 
 const MONTHS = [
   '2026-06-01T00:00:00.000Z',

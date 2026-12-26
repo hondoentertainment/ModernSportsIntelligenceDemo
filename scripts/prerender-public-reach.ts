@@ -53,6 +53,14 @@ const priceDir = path.join(dist, 'how-we-price');
 mkdirSync(priceDir, { recursive: true });
 writeFileSync(path.join(priceDir, 'index.html'), renderHowWePriceHtml(origin, boot));
 
+// Private dealer workflow direct URLs must return a real 200 SPA document on
+// cleanUrls hosts. These are empty client shells, never public card catalog
+// content, and are intentionally excluded from the sitemap.
+const privateShell = indexHtml.replace('</head>', '    <meta name="robots" content="noindex, nofollow">\n</head>');
+for (const route of ['scan-intake', 'dealer-workbench', 'dealer-pilot']) {
+  writeFileSync(path.join(dist, route + '.html'), privateShell);
+}
+
 const landed = injectLandingDocument(indexHtml, origin);
 writeFileSync(indexPath, landed);
 copyFileSync(indexPath, path.join(dist, '404.html'));

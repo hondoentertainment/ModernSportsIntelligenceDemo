@@ -106,6 +106,8 @@ const MarketIndexes = lazy(() => import('./pages/MarketIndexes.tsx'));
 const CompsMarketPulse = lazy(() => import('./pages/CompsMarketPulse.tsx'));
 const CardPriceDetail = lazy(() => import('./pages/CardPriceDetail.tsx'));
 const ScanIntake = lazy(() => import('./pages/ScanIntake.tsx'));
+const DealerWorkbench = lazy(() => import('./pages/DealerWorkbench.tsx'));
+const DealerPilot = lazy(() => import('./pages/DealerPilot.tsx'));
 const DealsFeed = lazy(() => import('./pages/DealsFeed.tsx'));
 const WeeklyIntelligence = lazy(() => import('./pages/WeeklyIntelligence.tsx'));
 const AskTheAnalyst = lazy(() => import('./pages/AskTheAnalyst.tsx'));
@@ -346,6 +348,8 @@ const AppLayout: React.FC<{ isSidebarOpen: boolean, setIsSidebarOpen: React.Disp
                 <Route path="/cards" element={<CardPriceDetail />} />
                 <Route path="/cards/:cardId" element={<CardPriceDetail />} />
                 <Route path="/scan-intake" element={<ScanIntake />} />
+                <Route path="/dealer-workbench" element={<DealerWorkbench />} />
+                <Route path="/dealer-pilot" element={<DealerPilot />} />
                 <Route path="/deals" element={<DealsFeed />} />
                 <Route path="/weekly-intelligence" element={<WeeklyIntelligence />} />
                 <Route path="/analyst" element={<AskTheAnalyst />} />
