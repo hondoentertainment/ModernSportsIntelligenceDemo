@@ -116,16 +116,17 @@ function RecognitionBench({ demo }: { demo: boolean }) {
 
   return <section className={panel} aria-label="Real photo benchmark">
     <h2 className="text-xl font-bold text-white">Recognition benchmark</h2>
-    <p className="text-sm text-slate-300">Use 50 distinct low-value sleeved cards, including similar parallels and slab labels. Enter the verified printed identity before running AI. Benchmark total capture and review time against manual identification.</p>
+    <p className="text-sm text-slate-300">Start with 50 distinct low-value sleeved cards, then expand the measured session to 500, including similar parallels and slab labels. Enter the verified printed identity before running AI. Benchmark total capture and review time against manual identification.</p>
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       {[
-        ['Samples', summary.total + ' / 50'],
+        ['Samples', summary.total + ' / 500'],
         ['Initial exact', summary.exactRate == null ? '—' : Math.round(summary.exactRate * 100) + '%'],
         ['Conflicts / failures', summary.conflicts + ' / ' + summary.failed],
         ['Time saved', summary.secondsSaved == null ? '—' : Math.round(summary.secondsSaved) + 's'],
       ].map(([title, value]) => <div key={title} className="rounded-xl border border-slate-700 p-3"><p className="text-xs text-slate-400">{title}</p><p className="text-xl font-bold text-white">{value}</p></div>)}
     </div>
     <p className="text-xs text-slate-300">Proposed engineering gate: 50 distinct specimens, at least 95% initial exact, no failed or rejected samples, and total assisted time below manual time. {summary.engineeringGateMet ? 'Measured gate met; independent participant review is still required.' : 'Not yet met.'}</p>
+    <p className="text-xs text-slate-300">Expansion target: 500 distinct specimens, 95% initial exact, zero failed/rejected and 70% assisted time reduction. Measured reduction: {summary.reductionRate == null ? "—" : (summary.reductionRate * 100).toFixed(1) + "%"}. {summary.expansionGateMet ? "Expansion gate met in this self-reported session." : "Expansion gate not yet met."}</p>
     {demo ? <p role="status" className="text-sm text-amber-200">Live photo benchmarking is unavailable in demo mode. Use the protected signed-in preview.</p> : <>
       <label className="flex gap-2 text-sm text-slate-200"><input type="checkbox" checked={consent} disabled={busy || !!prediction} onChange={e => setConsent(e.target.checked)} />I own or am authorized to use these card photos and consent to sending each selected image to the configured AI service. Images are not included in the benchmark export.</label>
       <label className="flex gap-2 text-sm text-slate-200"><input type="checkbox" checked={distinct} disabled={busy || !!prediction} onChange={e => setDistinct(e.target.checked)} />This is a different physical card, and I independently checked the printed identity.</label>
@@ -238,7 +239,7 @@ export default function DealerPilot() {
   const demo = isBuildDemoMode() || isActiveDemoSession();
   return <main className="mx-auto max-w-4xl space-y-6 pb-24">
     <header className="space-y-2">
-      <Link to="/dealer-workbench" className="inline-flex min-h-11 items-center text-sm font-bold text-brand-lime">Back to dealer workbench</Link>
+      <Link to="/dealer-workbench" className="inline-flex min-h-11 items-center text-sm font-bold text-brand-lime">Back to dealer workbench</Link> <Link to="/dealer-intelligence" className="ml-4 inline-flex min-h-11 items-center text-sm font-bold text-brand-lime">Dealer intelligence</Link>
       <h1 className="font-bebas text-5xl text-white">Dealer pilot lab</h1>
       <p className="text-sm text-slate-300">{demo ? 'Demo / dry-run only. No live AI or pricing calls.' : 'Consent-driven, measured trials before commercial rollout. Reports are exported locally, never submitted to customers or billing.'}</p>
     </header>

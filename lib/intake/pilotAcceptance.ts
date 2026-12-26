@@ -67,6 +67,9 @@ export function recognitionPilotSummary(rows: readonly RecognitionMeasurement[])
     conflicts: rows.filter(row => row.outcome === 'conflict').length, failed, unresolved,
     assistedSeconds, manualSeconds,
     secondsSaved: count ? manualSeconds - assistedSeconds : null,
+    reductionRate: manualSeconds > 0 ? (manualSeconds - assistedSeconds) / manualSeconds : null,
+    expansionGateMet: count >= 500 && distinct.size === count && exactRate != null && exactRate >= 0.95 &&
+      unresolved === 0 && failed === 0 && manualSeconds > 0 && assistedSeconds / manualSeconds <= 0.3,
     // This is an engineering gate, not proof of general accuracy or license approval.
     engineeringGateMet: count >= 50 && distinct.size === count && exactRate != null &&
       exactRate >= 0.95 && unresolved === 0 && failed === 0 && assistedSeconds < manualSeconds,

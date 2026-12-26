@@ -209,4 +209,60 @@ test.describe('Scan intake, deals, and weekly intelligence', () => {
     await center.getByRole('button', { name: 'Deliver alerts' }).click();
     await expect(center.getByRole('status')).toContainText(/owner-held VAPID keys|quiet hours/i);
   });
+  test('dealer intelligence supports reviewed bulk intake and planning without remote calls', async ({ page }) => {
+    test.setTimeout(60_000);
+    let externalCalls = 0;
+    page.on('request', request => {
+      if (/\/api\/(pricing\/cardHedgeReview|market\/hoopsForm|gemini)(?:[/?]|$)/.test(request.url())) externalCalls++;
+    });
+    await page.goto('/dealer-intelligence');
+    await expect(page.getByRole('heading', { name: 'Dealer intelligence' })).toBeVisible({ timeout: 20_000 });
+    const batch = page.getByRole('region', { name: 'Bulk card scan' });
+    await expect(batch.getByRole('button', { name: 'Analyze pending photos' })).toBeDisabled();
+    const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a+XcAAAAASUVORK5CYII=', 'base64');
+    await batch.getByLabel(/Batch card photos/).setInputFiles([
+      { name: 'sample.png', mimeType: 'image/png', buffer: image },
+      { name: 'duplicate.png', mimeType: 'image/png', buffer: image },
+    ]);
+    await expect(batch.getByRole('status')).toContainText('1 images loaded; 1 duplicate');
+    const review = batch.getByRole('region', { name: 'Review card identity' });
+    await review.getByLabel('Player', { exact: true }).fill('Bulk Sample');
+    await review.getByLabel('Release year', { exact: true }).fill('2024');
+    await review.getByLabel('Manufacturer', { exact: true }).fill('Topps');
+    await review.getByLabel('Set / product', { exact: true }).fill('Chrome');
+    await review.getByLabel('Parallel / variation', { exact: true }).fill('Base');
+    await review.getByLabel('Card number', { exact: true }).fill('42');
+    await review.getByLabel('Sport', { exact: true }).selectOption('Baseball');
+    await review.getByLabel('League', { exact: true }).selectOption('MLB');
+    await review.getByLabel('Grader', { exact: true }).selectOption('Raw');
+    await review.getByRole('checkbox').check();
+    await review.getByRole('button', { name: 'Use reviewed identity' }).click();
+    await batch.getByLabel('Actual purchase cost (USD)').fill('9');
+    await batch.getByLabel('Physical tray / slot').fill('Batch / 1');
+    await batch.getByRole('checkbox', { name: /I inspected this distinct/ }).check();
+    await batch.getByRole('button', { name: 'Queue reviewed copy' }).click();
+    await expect(batch.getByRole('status')).toContainText('Reviewed draft queued');
+    await page.getByRole('button', { name: 'Dealer operations', exact: true }).click();
+    const identity = page.getByRole('region', { name: 'Exact identity catalog' });
+    await identity.getByLabel('Search variant index').fill('Bulk Sample');
+    await expect(identity.getByRole('table')).toContainText('Bulk Sample');
+    await page.getByRole('button', { name: 'Market & listings', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Market intelligence' })).toContainText('Licensed provider is disabled in demo mode.');
+    await page.getByRole('button', { name: 'Performance & grading', exact: true }).click();
+    const grading = page.getByRole('region', { name: 'Grading economics' });
+    for (const [label, value] of [['Raw sale scenario (USD)','100'], ['Grading cost (USD)','20'], ['Total extra shipping / insurance (USD)','10'], ['Selling fees (%)','10'], ['Downside probability (%)','50'], ['Downside gross sale (USD)','100'], ['Middle probability (%)','50'], ['Middle gross sale (USD)','200'], ['Upside probability (%)','0'], ['Upside gross sale (USD)','300']] as const) {
+      await grading.getByLabel(label, { exact: true }).fill(value);
+    }
+    await expect(grading).toContainText('$105.00');
+    await expect(grading).toContainText('$15.00');
+    await page.getByRole('button', { name: 'Commercial pilot', exact: true }).click();
+    const launch = page.getByRole('region', { name: 'Dealer onboarding readiness' });
+    await launch.getByLabel('Anonymized pilot label').fill('dealer-01');
+    await launch.getByRole('checkbox', { name: /distinct participant consented/ }).check();
+    await launch.getByRole('button', { name: 'Add local participant draft' }).click();
+    await expect(launch).toContainText('1 / 5');
+    await expect(launch).toContainText('No live billing or enrollment.');
+    expect(externalCalls).toBe(0);
+  });
+
 });

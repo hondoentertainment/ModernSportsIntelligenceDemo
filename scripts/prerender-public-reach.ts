@@ -57,7 +57,7 @@ writeFileSync(path.join(priceDir, 'index.html'), renderHowWePriceHtml(origin, bo
 // cleanUrls hosts. These are empty client shells, never public card catalog
 // content, and are intentionally excluded from the sitemap.
 const privateShell = indexHtml.replace('</head>', '    <meta name="robots" content="noindex, nofollow">\n</head>');
-for (const route of ['scan-intake', 'dealer-workbench', 'dealer-pilot']) {
+for (const route of ['scan-intake', 'dealer-workbench', 'dealer-pilot', 'dealer-intelligence']) {
   writeFileSync(path.join(dist, route + '.html'), privateShell);
 }
 

@@ -11,13 +11,14 @@ const fields = [
 
 interface Props {
   photo: string | null;
+  initialEvidence?: IdentityEvidence;
   allowVision: boolean;
   onConfirm: (identity: CardIdentity, analyzed: boolean) => void;
   onInvalidate: () => void;
 }
 
-export default function IdentityReviewPanel({ photo, allowVision, onConfirm, onInvalidate }: Props) {
-  const [evidence, setEvidence] = useState<IdentityEvidence>({});
+export default function IdentityReviewPanel({ photo, initialEvidence, allowVision, onConfirm, onInvalidate }: Props) {
+  const [evidence, setEvidence] = useState<IdentityEvidence>(initialEvidence ?? {});
   const [analyzed, setAnalyzed] = useState(false);
   const [isBusy, setBusy] = useState(false);
   const lock = useRef(false);
