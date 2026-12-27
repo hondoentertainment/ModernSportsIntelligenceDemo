@@ -1,5 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
+import { parseRecognitionCheckpoint } from '../lib/intake/dealerContinuation';
 import { isActiveDemoSession, isBuildDemoMode } from '../lib/demoSession';
 import {
   cardIdentitySchema, cardPhotoParts, exactVariantKey, identityGraders, identityLeagues, identitySports,
@@ -57,11 +59,30 @@ function RecognitionBench({ demo }: { demo: boolean }) {
   const [final, setFinal] = useState<'corrected_or_confirmed' | 'rejected' | ''>('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [restoreConfirmed, setRestoreConfirmed] = useState(false);
+  const [restored, setRestored] = useState(0);
+  const checkpointEpoch = useRef(0);
+  useEffect(() => () => { checkpointEpoch.current++; }, []);
   const lock = useRef(false);
   const readEpoch = useRef(0);
   const fileRef = useRef<HTMLInputElement>(null);
   const summary = recognitionPilotSummary(rows);
   const outcome = prediction && compareRecognition(prediction.truth, prediction.evidence);
+
+  async function restoreCheckpoint(file: File | undefined) {
+    if (!file || !restoreConfirmed || rows.length || photo || prediction || lock.current) return;
+    lock.current = true; setBusy(true);
+    const epoch = ++checkpointEpoch.current;
+    try {
+      const checkpoint = file.size <= 1_000_000 ? parseRecognitionCheckpoint(await file.text(), demo) : null;
+      if (epoch !== checkpointEpoch.current) return;
+      if (!checkpoint) { setNotice('Invalid checkpoint: wrong mode, inconsistent rows, duplicate samples or invalid timing. Nothing restored.'); return; }
+      setRows(checkpoint.rows); setRestored(checkpoint.rows.length);
+      setRestoreConfirmed(false); setConsent(false); setDistinct(false);
+      setNotice('Restored ' + checkpoint.rows.length + ' self-reported samples. Summary recalculated from rows. No images or identities imported.');
+    } catch { if (epoch === checkpointEpoch.current) setNotice('Checkpoint could not be read. Nothing restored.'); }
+    finally { if (epoch === checkpointEpoch.current) { lock.current = false; setBusy(false); } }
+  }
 
   function loadPhoto(file: File | undefined) {
     const epoch = ++readEpoch.current;
@@ -104,7 +125,7 @@ function RecognitionBench({ demo }: { demo: boolean }) {
       const result = createRecognitionMeasurement(rows.length + 1, prediction.truth, prediction.evidence, {
         analysisSeconds: prediction.seconds, reviewSeconds: Number(review), manualSeconds: Number(manual),
       }, final);
-      setRows(prev => [...prev, result]);
+      setRows(prev => prev.length + 1 === result.sample ? [...prev, result] : prev);
       setTruth(empty); setDistinct(false); setPhoto(null); setPrediction(null); setManual(''); setReview(''); setFinal('');
       ++readEpoch.current;
       if (fileRef.current) fileRef.current.value = '';
@@ -125,8 +146,15 @@ function RecognitionBench({ demo }: { demo: boolean }) {
         ['Time saved', summary.secondsSaved == null ? '—' : Math.round(summary.secondsSaved) + 's'],
       ].map(([title, value]) => <div key={title} className="rounded-xl border border-slate-700 p-3"><p className="text-xs text-slate-400">{title}</p><p className="text-xl font-bold text-white">{value}</p></div>)}
     </div>
-    <p className="text-xs text-slate-300">Proposed engineering gate: 50 distinct specimens, at least 95% initial exact, no failed or rejected samples, and total assisted time below manual time. {summary.engineeringGateMet ? 'Measured gate met; independent participant review is still required.' : 'Not yet met.'}</p>
-    <p className="text-xs text-slate-300">Expansion target: 500 distinct specimens, 95% initial exact, zero failed/rejected and 70% assisted time reduction. Measured reduction: {summary.reductionRate == null ? "—" : (summary.reductionRate * 100).toFixed(1) + "%"}. {summary.expansionGateMet ? "Expansion gate met in this self-reported session." : "Expansion gate not yet met."}</p>
+    <p className="text-xs text-slate-300">Proposed engineering gate: 50 distinct specimens, at least 95% initial exact, no failed or rejected samples, and total assisted time below manual time. {demo ? 'Demo rehearsal is not an engineering acceptance result.' : summary.engineeringGateMet ? 'Self-reported gate met; independent participant review is still required.' : 'Not yet met.'}</p>
+    <p className="text-xs text-slate-300">Expansion target: 500 distinct specimens, 95% initial exact, zero failed/rejected and 70% assisted time reduction. Measured reduction: {summary.reductionRate == null ? "—" : (summary.reductionRate * 100).toFixed(1) + "%"}. {demo ? "Demo rehearsal only—not an acceptance result." : summary.expansionGateMet ? "Expansion gate met in this self-reported session." : "Expansion gate not yet met."}</p>
+    <div className="space-y-2 rounded-xl border border-slate-700 p-3">
+      <h3 className="text-sm font-bold text-white">Resume a benchmark</h3>
+      <p className="text-xs text-slate-300">Restore one earlier export into an empty session and continue from its next sample number. Imported measurements are operator-reported, not independently authenticated. Never merge checkpoints or measure the same physical card twice.</p>
+      <label className="flex items-start gap-2 text-sm text-slate-200"><input type="checkbox" checked={restoreConfirmed} disabled={busy || !!rows.length || !!photo || !!prediction} onChange={e => setRestoreConfirmed(e.target.checked)} />I confirm this is my previous {demo ? 'demo rehearsal' : 'authorized real-card'} session, and I will use distinct physical cards for remaining samples.</label>
+      <label className="block text-xs text-slate-300">Restore benchmark checkpoint<input type="file" accept=".json,application/json" disabled={!restoreConfirmed || busy || !!rows.length || !!photo || !!prediction} className="block w-full py-3 text-sm" onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; void restoreCheckpoint(file); }} /></label>
+      {restored > 0 && <p className="text-xs text-slate-200">{restored} restored samples · next sample {rows.length < 500 ? rows.length + 1 : 'session complete'}.</p>}
+    </div>
     {demo ? <p role="status" className="text-sm text-amber-200">Live photo benchmarking is unavailable in demo mode. Use the protected signed-in preview.</p> : <>
       <label className="flex gap-2 text-sm text-slate-200"><input type="checkbox" checked={consent} disabled={busy || !!prediction} onChange={e => setConsent(e.target.checked)} />I own or am authorized to use these card photos and consent to sending each selected image to the configured AI service. Images are not included in the benchmark export.</label>
       <label className="flex gap-2 text-sm text-slate-200"><input type="checkbox" checked={distinct} disabled={busy || !!prediction} onChange={e => setDistinct(e.target.checked)} />This is a different physical card, and I independently checked the printed identity.</label>
@@ -154,7 +182,7 @@ function RecognitionBench({ demo }: { demo: boolean }) {
     <button type="button" className={action} disabled={!rows.length} onClick={() => saveJson('msi-recognition-pilot-v1.json', {
       format: 'msi-recognition-pilot-v1', demo, measurements: rows, summary, exportedAt: new Date().toISOString(),
     })}>Export benchmark evidence (no photographs or card identities)</button>
-    <p className="text-xs text-slate-400">Session-only measurements. Export before leaving this page. No customer is enrolled or billed.</p>
+    <p className="text-xs text-slate-400">Session-only measurements. Export before leaving and restore that file later to resume. No customer is enrolled or billed.</p>
   </section>;
 }
 
@@ -235,8 +263,7 @@ function PhysicalBench({ demo }: { demo: boolean }) {
   </section>;
 }
 
-export default function DealerPilot() {
-  const demo = isBuildDemoMode() || isActiveDemoSession();
+function DealerPilotSession({ demo }: { demo: boolean }) {
   return <main className="mx-auto max-w-4xl space-y-6 pb-24">
     <header className="space-y-2">
       <Link to="/dealer-workbench" className="inline-flex min-h-11 items-center text-sm font-bold text-brand-lime">Back to dealer workbench</Link> <Link to="/dealer-intelligence" className="ml-4 inline-flex min-h-11 items-center text-sm font-bold text-brand-lime">Dealer intelligence</Link>
@@ -246,4 +273,11 @@ export default function DealerPilot() {
     <RecognitionBench demo={demo} />
     <PhysicalBench demo={demo} />
   </main>;
+}
+
+export default function DealerPilot() {
+  const { user } = useAuth();
+  const demo = isBuildDemoMode() || isActiveDemoSession();
+  if (!user && !demo) return <main className="space-y-3 p-4"><h1 className="text-xl font-bold text-white">Dealer pilot lab</h1><p className="text-slate-300">Sign in to open the private pilot workspace.</p><Link to="/login" className="text-brand-lime">Sign in</Link></main>;
+  return <DealerPilotSession key={demo ? 'demo:' + (user?.id ?? 'local') : 'account:' + user?.id} demo={demo} />;
 }

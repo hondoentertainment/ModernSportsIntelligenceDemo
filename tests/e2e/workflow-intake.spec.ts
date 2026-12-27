@@ -265,4 +265,76 @@ test.describe('Scan intake, deals, and weekly intelligence', () => {
     expect(externalCalls).toBe(0);
   });
 
+  test('watch targets, bound receipts and benchmark checkpoints resume without any provider requests', async ({ page }) => {
+    test.setTimeout(90_000);
+    let remote = 0;
+    page.on('request', request => {
+      if (/\/api\/(pricing\/cardHedgeReview|market\/hoopsForm|gemini)(?:[/?]|$)/.test(request.url())) remote++;
+    });
+    await page.goto('/scan-intake');
+    await page.getByRole('button', { name: 'Enter printed identity' }).click();
+    const review = page.getByRole('region', { name: 'Review card identity' });
+    for (const [label, value] of [['Player','Watch Sample'], ['Release year','2024'], ['Manufacturer','Topps'], ['Set / product','Chrome'], ['Parallel / variation','Base'], ['Card number','55']] as const) {
+      await review.getByLabel(label, { exact: true }).fill(value);
+    }
+    await review.getByLabel('Sport', { exact: true }).selectOption('Baseball');
+    await review.getByLabel('League', { exact: true }).selectOption('MLB');
+    await review.getByLabel('Grader', { exact: true }).selectOption('Raw');
+    await review.getByRole('checkbox').check();
+    await review.getByRole('button', { name: 'Use reviewed identity' }).click();
+    await page.getByLabel('Purchase price').fill('15');
+    await page.getByLabel('Box / slot (optional)').fill('Watch / 1');
+    await page.getByRole('button', { name: 'Add to queue' }).click();
+    await expect(page.getByRole('region', { name: 'Bulk add queue' })).toContainText('Watch Sample');
+
+    await page.goto('/dealer-intelligence');
+    await page.getByRole('button', { name: 'Market & listings', exact: true }).click();
+    await page.getByLabel('Filter copies').fill('Watch Sample');
+    await expect(page.getByLabel('Selected copy')).toContainText('Watch Sample');
+    const market = page.getByRole('region', { name: 'Market intelligence' });
+    await market.getByLabel('My watch target (USD)').fill('40');
+    await market.getByRole('button', { name: 'Save exact-grade watch target' }).click();
+    const board = page.getByRole('region', { name: 'Exact grade watch board' });
+    await expect(board).toContainText('Watch Sample');
+    await expect(board).toContainText('Not checked');
+    const watchDownload = page.waitForEvent('download');
+    await board.getByRole('button', { name: 'Export watch targets only' }).click();
+    const watchPath = await (await watchDownload).path();
+    expect(watchPath).toBeTruthy();
+    const watchFile = JSON.parse(await readFile(watchPath!, 'utf8'));
+    expect(watchFile.targets).toHaveLength(1);
+    expect(watchFile.targets[0].targetUsd).toBe(40);
+    expect(watchFile.targets[0].median).toBeUndefined();
+    await board.getByRole('button', { name: 'Remove Watch Sample' }).click();
+    await expect(board).not.toContainText('Watch Sample');
+    await board.getByLabel('Import watch targets').setInputFiles({ name: 'watch.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(watchFile)) });
+    await expect(board).toContainText('Restored 1 exact-grade targets');
+
+    await page.getByRole('button', { name: 'CardDugout', exact: true }).click();
+    const device = page.getByRole('region', { name: 'CardDugout adapter' });
+    const row = { recordId: 'fixture-copy', label: '2024 Watch Sample', variantKey: JSON.stringify(['watch sample','2024','topps','chrome','base','55','raw','raw']), slabKey: null, location: 'Watch / 1' };
+    const manifest = { format: 'msi-carddugout-v1', exportedAt: '2026-12-26T12:00:00Z', records: [row] };
+    await device.getByLabel('Frozen expected manifest').setInputFiles({ name: 'expected.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(manifest)) });
+    const templateDownload = page.waitForEvent('download');
+    await device.getByRole('button', { name: 'Export blank V2 receipt template' }).click();
+    const templatePath = await (await templateDownload).path();
+    const template = JSON.parse(await readFile(templatePath!, 'utf8'));
+    expect(template.expectedFingerprint).toMatch(/^[a-f0-9]{64}$/);
+    const receipt = { ...template, device: 'fixture', runId: 'demo-run', observations: [{ ...row, sequence: 1 }] };
+    await device.getByLabel('Independent device receipt').setInputFiles({ name: 'receipt.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(receipt)) });
+    await expect(device).toContainText('Snapshot-bound receipt reconciles with expected records.');
+    await device.getByLabel('Independent device receipt').setInputFiles({ name: 'wrong.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...receipt, expectedFingerprint: '0'.repeat(64) })) });
+    await expect(device).toContainText('Receipt invalid or not associated with the expected snapshot.');
+
+    await page.getByRole('link', { name: 'Pilot lab', exact: true }).click();
+    const bench = page.getByRole('region', { name: 'Real photo benchmark' });
+    await bench.getByRole('checkbox', { name: /my previous demo rehearsal session/ }).check();
+    const checkpoint = { format: 'msi-recognition-pilot-v1', demo: true, exportedAt: '2020-01-01T00:00:00Z', measurements: [{ sample: 1, outcome: 'exact', matchingFields: 8, missingFields: [], conflictingFields: [], analysisSeconds: 1, reviewSeconds: 2, manualSeconds: 9, finalOutcome: 'corrected_or_confirmed' }], summary: { total: 500, expansionGateMet: true } };
+    await bench.getByLabel('Restore benchmark checkpoint').setInputFiles({ name: 'checkpoint.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(checkpoint)) });
+    await expect(bench).toContainText('1 restored samples · next sample 2');
+    await expect(bench).toContainText('Demo rehearsal only');
+    await expect(bench.getByLabel('Restore benchmark checkpoint')).toBeDisabled();
+    expect(remote).toBe(0);
+  });
+
 });

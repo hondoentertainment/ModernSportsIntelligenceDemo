@@ -103,7 +103,7 @@ export function marketObservation(result: ReviewedSalesResult, now = Date.now())
   };
 }
 
-export function targetReview(observation: ReturnType<typeof marketObservation>, target: number | null, checkedAt: number, now = Date.now()) {
+export function targetReview(observation: Pick<ReturnType<typeof marketObservation>, 'median' | 'coverageComplete'>, target: number | null, checkedAt: number, now = Date.now()) {
   if (target == null || target <= 0 || observation.median == null || !observation.coverageComplete ||
     !Number.isFinite(checkedAt) || checkedAt > now || now - checkedAt > 24 * 3600000) return 'insufficient' as const;
   return observation.median <= target ? 'at_or_below' as const : 'above' as const;

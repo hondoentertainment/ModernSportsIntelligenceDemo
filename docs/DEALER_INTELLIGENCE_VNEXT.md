@@ -91,3 +91,12 @@ claim a live Deep Seats integration.
 Automated unit and browser tests use fixtures only. They do not establish
 photo accuracy, commercial entitlement, real-device function, live source
 availability, customer participation or revenue.
+
+## Follow-up: resumable workflows and snapshot integrity
+
+- The watch board is keyed by exact sport, variant, and grade, with a maximum of 200 targets. Targets may be exported and restored in the same account mode; imported files contain no provider observations. Duplicate and malformed target files are rejected. The current market review is manual and expires after 24 hours; no background calls, alerts, or market-data persistence are introduced.
+- The recognition lab may restore one redacted checkpoint into an empty session, recalculating the summary from consecutive validated measurements. Demo and real-session files are not interchangeable. Operator attestation is required; imported rows are self-reported and cannot prove that specimens are distinct. Export before leaving and never merge multiple checkpoints.
+- CardDugout V2 receipts include the expected manifest timestamp and lowercase SHA-256 of the UTF-8 compact JSON array `["msi-carddugout-snapshot-v2", format, exportedAt, records]`, where each ordered record is an array `[recordId, label, variantKey, slabKey, location]`. Export a V2 template from the device tab. A changed expected record or wrong digest is rejected. V1 files remain readable, but are explicitly timestamp-only. A digest is not a signature and does not authenticate the device.
+- Physical reconciliation rejects malformed variant keys, raw copies with slab certs, and graded certs whose prefix does not match the recorded grader. Initial flags are indexed for efficient reconciliation of larger manifests.
+
+The changes do not activate any paid provider, hardware transport, or commercial account.

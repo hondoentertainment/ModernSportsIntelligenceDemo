@@ -127,9 +127,15 @@ export function placementIssues(manifest: DugoutManifest): ReconciliationIssue[]
       // without a recorded certificate cannot establish physical identity.
       try {
         const key: unknown = JSON.parse(row.variantKey);
-        if (!Array.isArray(key) || key.length !== 8 || !key.every(knownIdentityField) ||
+        if (!Array.isArray(key) || key.length !== 8 || !key.every(value => typeof value === 'string' && knownIdentityField(value) && value === normalizeIdentity(value)) ||
             (key[6] === 'raw') !== (key[7] === 'raw')) add('Unrecognized variant key');
         else if (key[6] !== 'raw' && !row.slabKey) add('Graded copy has no recorded certificate');
+        else if (key[6] === 'raw' && row.slabKey) add('Raw copy has an unexpected slab certificate');
+        else if (key[6] !== 'raw' && row.slabKey) {
+          const slab = normalizeIdentity(row.slabKey);
+          const prefix = key[6] + ':';
+          if (!slab.startsWith(prefix) || !knownIdentityField(slab.slice(prefix.length))) add('Certificate does not match the recorded grader');
+        }
       } catch {
         add('Unrecognized variant key');
       }
@@ -147,6 +153,7 @@ export function placementIssues(manifest: DugoutManifest): ReconciliationIssue[]
 
 export function reconcileDugout(expected: DugoutManifest, observed: DugoutManifest) {
   const issues = [...placementIssues(expected).map(issue => ({ ...issue, issue: 'Expected: ' + issue.issue })), ...placementIssues(observed)];
+  const flagged = new Set(issues.map(issue => issue.recordId));
   const expectedById = new Map(expected.records.map(row => [row.recordId, row]));
   const observedById = new Map(observed.records.map(row => [row.recordId, row]));
   let matched = 0;
@@ -163,7 +170,7 @@ export function reconcileDugout(expected: DugoutManifest, observed: DugoutManife
     if (!row.location || normalizeIdentity(row.location) !== normalizeIdentity(seen.location)) {
       add('Location mismatch or unresolved'); continue;
     }
-    if (issues.some(issue => issue.recordId === row.recordId)) continue;
+    if (flagged.has(row.recordId)) continue;
     matched += 1;
   }
   for (const row of observed.records) {

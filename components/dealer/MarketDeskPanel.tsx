@@ -3,19 +3,26 @@ import { Link } from 'react-router-dom';
 import CopyField from '../decision/CopyField';
 import { recordIdentity, listingDraft, type DealerRecord } from '../../lib/intake/dealerOperations';
 import { gradedVariant, marketObservation, readAmount, targetReview } from '../../lib/intake/dealerIntelligence';
+import { makeWatchTarget, type WatchEvidence, type WatchTarget } from '../../lib/intake/dealerContinuation';
 import type { ReviewedSalesResult } from '../../lib/pricing/reviewedSales';
 import { isActiveDemoSession, isBuildDemoMode } from '../../lib/demoSession';
 import { serverApiRequestAuthenticated } from '../../lib/serverApi';
 import { action, field, Numeric, panel, primary, Stat, usd } from './shared';
 
-export default function MarketDeskPanel({ row, demo }: { row: DealerRecord | undefined; demo: boolean }) {
+export default function MarketDeskPanel({ row, demo, savedTarget, onSaveTarget, onReview }: {
+  row: DealerRecord | undefined; demo: boolean; savedTarget?: WatchTarget;
+  onSaveTarget: (target: WatchTarget) => boolean;
+  onReview: (variant: string, evidence: WatchEvidence | null) => void;
+}) {
   const identity = row ? recordIdentity(row) : null;
   const key = identity ? gradedVariant(identity) : null;
   const [consent, setConsent] = useState(false);
   const [aiConsent, setAiConsent] = useState(false);
   const [busy, setBusy] = useState<'market' | 'listing' | null>(null);
   const [sales, setSales] = useState<{ result: ReviewedSalesResult; checkedAt: number } | null>(null);
-  const [target, setTarget] = useState('');
+  const [targetDraft, setTargetDraft] = useState<string | null>(null);
+  const target = targetDraft ?? (savedTarget ? String(savedTarget.targetUsd) : '');
+  const [watchNotice, setWatchNotice] = useState('');
   const [aiText, setAiText] = useState('');
   const [notice, setNotice] = useState('');
   const lock = useRef(false);
@@ -26,12 +33,17 @@ export default function MarketDeskPanel({ row, demo }: { row: DealerRecord | und
   const draft = row ? listingDraft(row) : null;
   async function fetchSales() {
     if (!identity || !key || !consent || demo || lock.current || isBuildDemoMode() || isActiveDemoSession()) return;
-    lock.current = true; setBusy('market'); setNotice(''); setSales(null);
+    lock.current = true; setBusy('market'); setNotice(''); setSales(null); onReview(key, null);
     try {
       const result = await serverApiRequestAuthenticated<ReviewedSalesResult>('/api/pricing/cardHedgeReview', {
         method: 'POST', body: JSON.stringify(identity),
       }, { maxAttempts: 1, baseDelayMs: 0, maxDelayMs: 0, timeoutMs: 20000 });
-      if (alive.current) setSales({ result, checkedAt: Date.now() });
+      if (alive.current) {
+        const checkedAt = Date.now();
+        setSales({ result, checkedAt });
+        const observation = marketObservation(result, checkedAt);
+        onReview(key, { median: observation.median, coverageComplete: observation.coverageComplete, checkedAt });
+      }
     } catch { if (alive.current) setNotice('Licensed market lookup unavailable. No synthetic price was substituted.'); }
     finally { lock.current = false; if (alive.current) setBusy(null); }
   }
@@ -56,7 +68,13 @@ export default function MarketDeskPanel({ row, demo }: { row: DealerRecord | und
         <label className="flex items-start gap-2 text-sm text-slate-200"><input type="checkbox" checked={consent} disabled={!!busy} onChange={e => setConsent(e.target.checked)} />I verified the selected exact card and grade and authorize this licensed lookup.</label>
         <button type="button" className={primary} disabled={!consent || !!busy} onClick={() => { void fetchSales(); }}>{busy === 'market' ? 'Checking provider…' : 'Check reviewed sales'}</button>
       </>}
-      <Numeric label="My watch target (USD)" value={target} setValue={setTarget} />
+      <Numeric label="My watch target (USD)" value={target} setValue={value => { setTargetDraft(value); setWatchNotice(''); }} />
+      <button type="button" className={action} disabled={!identity || !key || !!busy || !readAmount(target)} onClick={() => {
+        const next = identity ? makeWatchTarget(identity, target) : null;
+        if (!next || !onSaveTarget(next)) { setWatchNotice('Invalid target or watch board is full.'); return; }
+        setTargetDraft(null); setWatchNotice('Exact-grade watch target saved in this session. No provider call.');
+      }}>Save exact-grade watch target</button>
+      {watchNotice && <p role="status" className="text-sm text-slate-300">{watchNotice}</p>}
       {sales && obs && <>
         <p role="status" className="text-sm text-slate-300">{sales.result.message}</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4"><Stat label="90-day median" value={usd(obs.median)} /><Stat label="Accepted / 90 days" value={obs.count} /><Stat label="Accepted / 30 days" value={obs.recent30} /><Stat label="Observed range" value={obs.low == null ? '—' : usd(obs.low) + '–' + usd(obs.high)} /></div>
