@@ -12,6 +12,7 @@ describe('cert intake', () => {
   it('resolves a seeded PSA cert and says it is not a live check', async () => {
     const result = await lookupSlabCert('12345678', 'PSA');
     expect(result.card?.player).toBe('Shohei Ohtani');
+    expect(result.card?.parallel).toBe('Unknown');
     expect(result.mock).toBe(true);
     expect(result.honestyLabel).toMatch(/not a live PSA/i);
   });

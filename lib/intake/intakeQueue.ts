@@ -5,11 +5,22 @@
 import { z } from 'zod';
 import type { CardInventory, League, Sport } from '../../types';
 import { store } from '../dal/syncStore';
+import { isPublicDemoSession } from '../demoSession';
 
 export const INTAKE_QUEUE_KEY = 'msi_scan_intake_queue_v1';
+export const PUBLIC_DEMO_INTAKE_QUEUE_KEY = 'msi_public_demo_scan_intake_queue_v1';
+export const INTAKE_QUEUE_LIMIT = 40;
+
+function queueKey(): string {
+  if (isPublicDemoSession()) {
+    store.retainLocal(PUBLIC_DEMO_INTAKE_QUEUE_KEY);
+    return PUBLIC_DEMO_INTAKE_QUEUE_KEY;
+  }
+  return INTAKE_QUEUE_KEY;
+}
 
 export const INTAKE_QUEUE_DISCLOSURE =
-  'Queued on this device. Filing uses the collection book when writes are allowed. The public demo book stays read-only. Not a live marketplace fill.';
+  'Review queued cards before filing them into the collection. The public demo queue is separate; its collection is read-only. Not a live marketplace fill.';
 
 const companySchema = z.enum(['PSA', 'BGS', 'SGC']);
 
@@ -20,6 +31,8 @@ export const intakeDraftSchema = z
     year: z.number().int().min(1900).max(2100),
     manufacturer: z.string().trim().min(1).max(48),
     set: z.string().trim().min(1).max(80),
+    parallel: z.string().trim().min(1).max(80).optional(),
+    storageLocation: z.string().trim().min(1).max(80).optional(),
     cardNumber: z.string().trim().min(1).max(24),
     sport: z.enum(['Baseball', 'Basketball', 'Football', 'Hockey', 'Soccer']),
     league: z.enum(['MLB', 'MiLB', 'NBA', 'NFL', 'Other']),
@@ -63,15 +76,16 @@ function isDraft(value: unknown): value is IntakeDraft {
 }
 
 export function readIntakeQueue(): IntakeDraft[] {
-  const raw = store.get<unknown>(INTAKE_QUEUE_KEY, []);
+  const raw = store.get<unknown>(queueKey(), []);
   if (!Array.isArray(raw)) return [];
   return raw.filter(isDraft);
 }
 
 export function writeIntakeQueue(rows: IntakeDraft[]): IntakeDraft[] {
-  const next = rows.slice(0, 40);
-  store.set(INTAKE_QUEUE_KEY, next);
-  return next;
+  const key = queueKey();
+  if (key === PUBLIC_DEMO_INTAKE_QUEUE_KEY) store.setLocalOnly(key, rows);
+  else store.set(key, rows);
+  return rows;
 }
 
 export function parseIntakeDraft(input: unknown): {
@@ -84,14 +98,46 @@ export function parseIntakeDraft(input: unknown): {
     const field = issue?.path?.[0] ? String(issue.path[0]) : 'card';
     return { draft: null, error: `Check ${field} before adding this card.` };
   }
+  const date = new Date(parsed.data.purchaseDate + 'T00:00:00Z');
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== parsed.data.purchaseDate) {
+    return { draft: null, error: 'Check purchaseDate before adding this card.' };
+  }
   return { draft: parsed.data, error: null };
+}
+
+/** A slab cert identifies a physical copy, not a player or a raw card variant. */
+export function slabIdentity(input: {
+  gradingCompany?: string | null;
+  grade?: string;
+  certNumber?: string;
+}): string | null {
+  const cert = input.certNumber?.trim();
+  const company = input.gradingCompany;
+  if (!company || !cert || input.grade?.trim().toLowerCase() === 'raw') return null;
+  return `${company.toUpperCase()}:${cert.toUpperCase()}`;
+}
+
+export function intakeQueueIssue(
+  input: IntakeDraftInput,
+  rows: readonly IntakeDraft[]
+): string | null {
+  const rest = rows.filter(row => row.id !== input.id);
+  const identity = slabIdentity(input);
+  if (identity && rest.some(row => slabIdentity(row) === identity)) {
+    return 'That grading company and cert are already queued.';
+  }
+  if (rest.length >= INTAKE_QUEUE_LIMIT) {
+    return `Queue is full (${INTAKE_QUEUE_LIMIT} cards). File or remove cards before adding more. Export first if needed.`;
+  }
+  return null;
 }
 
 export function enqueueIntake(input: IntakeDraftInput, now: Date = new Date()): IntakeDraft[] {
   const parsed = parseIntakeDraft(input);
-  if (!parsed.draft) return readIntakeQueue();
+  const existing = readIntakeQueue();
+  if (!parsed.draft || intakeQueueIssue(parsed.draft, existing)) return existing;
   const row: IntakeDraft = { ...parsed.draft, queuedAt: now.toISOString() };
-  const rest = readIntakeQueue().filter(existing => existing.id !== row.id);
+  const rest = existing.filter(item => item.id !== row.id);
   return writeIntakeQueue([row, ...rest]);
 }
 
@@ -100,7 +146,9 @@ export function removeIntake(id: string): IntakeDraft[] {
 }
 
 export function clearIntakeQueue(): void {
-  store.remove(INTAKE_QUEUE_KEY);
+  const key = queueKey();
+  if (key === PUBLIC_DEMO_INTAKE_QUEUE_KEY) store.removeLocalOnly(key);
+  else store.remove(key);
 }
 
 /** Keep a filed card on the shared local book without dropping the seeded rows. */
@@ -126,9 +174,18 @@ export function persistFiledCard(card: CardInventory, fallback: readonly CardInv
   return next;
 }
 
-export function intakeDraftToCard(draft: IntakeDraftInput): CardInventory {
+export function intakeDraftToCard(
+  draft: IntakeDraftInput,
+  { includeDemoComp = false }: { includeDemoComp?: boolean } = {}
+): CardInventory {
   const graded = draft.gradingCompany != null && draft.grade.toLowerCase() !== 'raw';
-  const mark = draft.compUsd > 0 ? draft.compUsd : undefined;
+  // A demo price must never silently become a real holding's market value.
+  const mark = draft.compUsd > 0 && (!draft.mock || includeDemoComp) ? draft.compUsd : undefined;
+  const notes = [
+    draft.honestyLabel,
+    `Parallel: ${draft.parallel ?? 'Unknown (not recorded)'}`,
+    draft.storageLocation ? `Box / slot: ${draft.storageLocation}` : null,
+  ].filter(Boolean).join('\n');
   return {
     id: draft.id,
     player: draft.player,
@@ -143,7 +200,7 @@ export function intakeDraftToCard(draft: IntakeDraftInput): CardInventory {
     isGraded: graded,
     gradingCompany: graded ? (draft.gradingCompany ?? undefined) : undefined,
     grade: graded ? draft.grade : undefined,
-    certNumber: draft.certNumber,
+    certNumber: graded ? draft.certNumber : undefined,
     purchasePrice: draft.purchasePrice,
     purchaseDate: draft.purchaseDate,
     currentValue: mark,
@@ -151,8 +208,8 @@ export function intakeDraftToCard(draft: IntakeDraftInput): CardInventory {
     taxBasis: draft.purchasePrice,
     status: 'active',
     pricingRationale: draft.mock
-      ? 'Purchase price is what you typed. The comp is seeded demo data.'
+      ? (mark == null ? 'Purchase price is what you typed. Seeded demo comp was not saved as a market value.' : 'Purchase price is what you typed. The comp is seeded demo data.')
       : 'Purchase price is what you typed.',
-    notes: draft.honestyLabel,
+    notes,
   };
 }

@@ -142,3 +142,19 @@ export async function verifyServerApiAuth(req: ApiRequest): Promise<boolean> {
     return false;
   }
 }
+
+/** A paid dealer pilot must bind to an actual verified account, never a shared
+ * automation secret or the development auth bypass. No user data is logged. */
+export async function getAuthenticatedSupabaseUserId(req: ApiRequest): Promise<string | null> {
+  if (isServerApiAuthDisabled()) return null;
+  const token = bearerToken(req);
+  const url = supabaseUrlForAuth();
+  const anon = supabaseAnonKeyForAuth();
+  if (!token || !url || !anon || token === process.env.MSI_SERVER_API_SECRET?.trim()) return null;
+  try {
+    const { data, error } = await createClient(url, anon).auth.getUser(token);
+    return !error && data?.user?.id ? data.user.id : null;
+  } catch {
+    return null;
+  }
+}
