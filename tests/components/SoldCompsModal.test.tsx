@@ -29,16 +29,18 @@ const card = {
   status: 'active',
 } as CardInventory;
 
-function setup(onSave = vi.fn().mockResolvedValue(true)) {
+async function setup(onSave = vi.fn().mockResolvedValue(true)) {
   const onClose = vi.fn();
   render(<SoldCompsModal card={card} onClose={onClose} onSave={onSave} />);
+  // The dialog takes focus one frame after it opens. Typing before that would lose keys.
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus());
   return { onClose, onSave };
 }
 
 describe('SoldCompsModal', () => {
   it('adds a typed sale and saves it as the card price', async () => {
     const user = userEvent.setup();
-    const { onClose, onSave } = setup();
+    const { onClose, onSave } = await setup();
     expect(screen.getByRole('button', { name: 'Save sales' })).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Sale date'), { target: { value: today } });
     await user.type(screen.getByLabelText('Price, USD'), '125');
@@ -51,7 +53,7 @@ describe('SoldCompsModal', () => {
 
   it('explains a missing price and adds nothing', async () => {
     const user = userEvent.setup();
-    setup();
+    await setup();
     await user.click(screen.getByRole('button', { name: 'Add sale' }));
     expect(screen.getByRole('alert')).toHaveTextContent(/dollar amount above zero/);
     expect(screen.queryByRole('list', { name: 'Sales on this card' })).not.toBeInTheDocument();
@@ -59,7 +61,7 @@ describe('SoldCompsModal', () => {
 
   it('pastes several sales, flags another grade, and removes one', async () => {
     const user = userEvent.setup();
-    setup();
+    await setup();
     fireEvent.change(screen.getByLabelText(/One sale per line/), {
       target: { value: `${today},100,eBay,PSA 10\n${today},120,eBay,PSA 9` },
     });
@@ -72,7 +74,7 @@ describe('SoldCompsModal', () => {
 
   it('stays open with the sales when the save is refused', async () => {
     const user = userEvent.setup();
-    const { onClose } = setup(vi.fn().mockResolvedValue(false));
+    const { onClose } = await setup(vi.fn().mockResolvedValue(false));
     fireEvent.change(screen.getByLabelText('Sale date'), { target: { value: today } });
     await user.type(screen.getByLabelText('Price, USD'), '125');
     await user.click(screen.getByRole('button', { name: 'Add sale' }));
