@@ -40,6 +40,7 @@ import GradingAuditModal from '../components/GradingAuditModal';
 import { ExitStrategyModal } from '../components/ExitStrategyModal';
 import { BreakEvenModal } from '../components/BreakEvenModal';
 import ConsignmentModal from '../components/ConsignmentModal';
+import SoldCompsModal from '../components/SoldCompsModal';
 import CardGridItem from '../components/collection/CardGridItem';
 import VirtualizedGrid from '../components/collection/VirtualizedGrid';
 import CardListRow from '../components/collection/CardListRow';
@@ -166,6 +167,8 @@ const Collection: React.FC = () => {
   const [premiumCard, setPremiumCard] = useState<CardInventory | null>(null);
   const [consignmentCard, setConsignmentCard] = useState<CardInventory | null>(null);
   const [priceHistoryCard, setPriceHistoryCard] = useState<CardInventory | null>(null);
+  const [soldCompsCardId, setSoldCompsCardId] = useState<string | null>(null);
+  const soldCompsCard = soldCompsCardId ? inventory.find((card) => card.id === soldCompsCardId) : undefined;
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const { user, isDemoMode } = useAuth();
   const localBook = isDemoMode || !user || user.id === 'demo-user';
@@ -271,12 +274,11 @@ const Collection: React.FC = () => {
   };
 
   const handleSaveExitStrategy = (cardId: string, exitPlan: ExitPlan) => {
-    updateCard({
-      id: cardId,
+    void updateCard(cardId, {
       exitPlan,
       exitPlanId: exitPlan.id,
       liquidityScore: LiquidityService.calculateLiquidityScore(inventory.find(c => c.id === cardId)!)
-    } as any);
+    });
   };
 
   const deleteCard = (id: string) => {
@@ -387,6 +389,7 @@ const Collection: React.FC = () => {
     onOpenDossier: openDossier,
     onOpenConsignment: openConsignment,
     onOpenPriceHistory: (card) => setPriceHistoryCard(card),
+    onOpenSoldComps: (card) => setSoldCompsCardId(card.id),
   };
 
   const sparklineForId = useCallback((id: string, limit?: number) => {
@@ -1144,6 +1147,15 @@ const Collection: React.FC = () => {
               card={priceHistoryCard}
             />
           </Suspense>
+        )}
+
+        {soldCompsCard && (
+          <SoldCompsModal
+            key={soldCompsCard.id}
+            card={soldCompsCard}
+            onClose={() => setSoldCompsCardId(null)}
+            onSave={(patch) => updateCard(soldCompsCard.id, patch)}
+          />
         )}
 
         <ConsignmentModal

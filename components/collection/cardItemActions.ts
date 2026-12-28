@@ -46,6 +46,7 @@ export interface CardItemActionHandlers {
   onOpenConsignment?: (_card: CardInventory) => void;
   onOpenAnomaly?: (_card: CardInventory) => void;
   onOpenDossier?: (_card: CardInventory) => void;
+  onOpenSoldComps?: (_card: CardInventory) => void;
 }
 
 export type CardItemActionId =

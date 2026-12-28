@@ -1,11 +1,14 @@
 import React, { useId, useState } from 'react';
-import { ChevronRight, Layers } from 'lucide-react';
+import { ChevronRight, Layers, Plus } from 'lucide-react';
 import type { CompsUsedView } from '../lib/pricing/compConsensus';
 
 interface CompsUsedPanelProps {
   view: CompsUsedView;
   compact?: boolean;
   defaultOpen?: boolean;
+  /** Opens the editor for sales the collector looked up. */
+  onEdit?: () => void;
+  editLabel?: string;
 }
 
 function formatMoney(n: number): string {
@@ -23,6 +26,8 @@ const CompsUsedPanel: React.FC<CompsUsedPanelProps> = ({
   view,
   compact = false,
   defaultOpen = false,
+  onEdit,
+  editLabel,
 }) => {
   const [open, setOpen] = useState(defaultOpen || view.rows.length === 0);
   const panelId = useId();
@@ -90,8 +95,22 @@ const CompsUsedPanel: React.FC<CompsUsedPanelProps> = ({
             </ul>
           )}
 
-          <p className="text-[10px] italic leading-relaxed text-slate-500">{view.disclosure}</p>
+          {view.disclosure !== view.emptyReason && (
+            <p className="text-[10px] italic leading-relaxed text-slate-500">{view.disclosure}</p>
+          )}
         </div>
+      )}
+
+      {onEdit && (
+        <button
+          type="button"
+          onClick={onEdit}
+          aria-label={editLabel}
+          className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/25 px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-cyan-300 transition-colors hover:border-cyan-300"
+        >
+          <Plus size={12} aria-hidden />
+          Your sold comps
+        </button>
       )}
     </div>
   );

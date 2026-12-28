@@ -28,7 +28,7 @@ export default function HowWePrice() {
       <section className="space-y-2 rounded-2xl border border-slate-800 bg-brand-charcoal/60 p-5">
         <h2 className="text-lg font-semibold text-white">Source</h2>
         <p className="text-sm leading-relaxed text-slate-300">
-          Every sold comp in this build is tagged <span className="font-mono text-slate-100">{DEMO_COMP_SOURCE}</span>.
+          Every sold comp that ships in this build is tagged <span className="font-mono text-slate-100">{DEMO_COMP_SOURCE}</span>.
           The demo adapter reads that seeded tape. eBay Marketplace Insights and Card Hedge return not configured and do
           not send a request. eBay Browse, when it is used elsewhere, is active listings only and is not a sold-comp
           source.
@@ -39,6 +39,20 @@ export default function HowWePrice() {
           <span className="font-mono text-slate-100">CARD_HEDGE_API_KEY</span>. Those names stay off the client. The
           screens call <span className="font-mono text-slate-100">getCardValue(cardId)</span>, so connecting a source
           does not require a UI change. This demo does not show a Live badge.
+        </p>
+      </section>
+
+      <section className="space-y-2 rounded-2xl border border-slate-800 bg-brand-charcoal/60 p-5">
+        <h2 className="text-lg font-semibold text-white">Your sold comps</h2>
+        <p className="text-sm leading-relaxed text-slate-300">
+          On a Collection card, Your sold comps takes sales you looked up: date, price, venue, and grade, typed or
+          pasted. Your book then uses the plain median of those sales for that card instead of the demo tape, and the
+          card reads Your comps. One or two sales, or none in the last 90 days, read as thin. A price refresh does not
+          replace sales you entered.
+        </p>
+        <p className="text-sm leading-relaxed text-slate-400">
+          The app does not verify those sales. They stay on your card and do not change the public card pages, the
+          indexes, or the demo tape.
         </p>
       </section>
 

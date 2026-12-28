@@ -72,6 +72,7 @@ const CardGridItem: React.FC<CardGridItemProps> = React.memo(({
   onOpenConsignment,
   onOpenAnomaly,
   onOpenDossier,
+  onOpenSoldComps,
   isSelected,
   onToggleSelect,
   onSwipeTriage,
@@ -264,18 +265,26 @@ const CardGridItem: React.FC<CardGridItemProps> = React.memo(({
                 <OpportunityBadge asset={card} size="sm" showLabel={false} />
               )}
             </div>
-            <ValuationProvenanceChips
-              className="mt-2"
-              sourceChip={truthChips.sourceChip}
-              badgeVariant={valuationBadgeVariant}
-              staleLabel={truthChips.staleLabel}
-              slaLabel={truthChips.slaLabel}
-              thinMarket={truthChips.thinMarket}
-              lowLiquidityLabel={truthChips.lowLiquidityLabel}
-              compsCount={truthChips.compsCount}
-              title={truthChips.title}
-            />
-            <CompsUsedPanel compact view={compsUsedForPreferred(preferred, card.salesData)} />
+          </div>
+        </div>
+        <div className="rounded-2xl border border-brand-lime/10 bg-brand-lime/5 p-4">
+          <ValuationProvenanceChips
+            sourceChip={truthChips.sourceChip}
+            badgeVariant={valuationBadgeVariant}
+            staleLabel={truthChips.staleLabel}
+            slaLabel={truthChips.slaLabel}
+            thinMarket={truthChips.thinMarket}
+            lowLiquidityLabel={truthChips.lowLiquidityLabel}
+            compsCount={truthChips.compsCount}
+            title={truthChips.title}
+          />
+          <CompsUsedPanel
+            compact
+            view={compsUsedForPreferred(preferred, card.salesData)}
+            onEdit={onOpenSoldComps ? () => onOpenSoldComps(card) : undefined}
+            editLabel={`Enter sold comps for ${card.player}`}
+          />
+          {!preferred.collectorEntered && (
             <PriceTruthMark
               cardId={card.id}
               player={card.player}
@@ -284,15 +293,15 @@ const CardGridItem: React.FC<CardGridItemProps> = React.memo(({
               lastKnown={card.currentValue ?? null}
               compact
             />
-            {tapeCard(card.id) && (
-              <a
-                className="mt-2 inline-block text-[10px] font-black uppercase tracking-widest text-brand-lime"
-                href={`/cards/${encodeURIComponent(card.id)}`}
-              >
-                Sold-comp detail
-              </a>
-            )}
-          </div>
+          )}
+          {!preferred.collectorEntered && tapeCard(card.id) && (
+            <a
+              className="mt-2 inline-block text-[10px] font-black uppercase tracking-widest text-brand-lime"
+              href={`/cards/${encodeURIComponent(card.id)}`}
+            >
+              Sold-comp detail
+            </a>
+          )}
         </div>
         {card.pricingRationale && (
           <div className="p-4 bg-brand-lime/5 border border-brand-lime/10 rounded-2xl">

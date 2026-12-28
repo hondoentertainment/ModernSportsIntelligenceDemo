@@ -100,25 +100,35 @@ const CardListRow: React.FC<CardListRowProps> = React.memo(({
           compsCount={truthChips.compsCount}
           title={truthChips.title}
         />
-        <CompsUsedPanel compact view={compsUsedForPreferred(preferred, card.salesData)} />
-        <div className="mt-2 text-left">
-          <OutlookBands
-            cardId={card.id}
-            player={card.player}
-            grader={card.isGraded ? (card.gradingCompany ?? 'Other') : 'RAW'}
-            grade={card.isGraded ? (card.grade ?? null) : null}
-            lastKnown={card.currentValue ?? null}
-            compact
-          />
-        </div>
-        <PriceTruthMark
-          cardId={card.id}
-          player={card.player}
-          grader={card.isGraded ? (card.gradingCompany ?? 'Other') : 'RAW'}
-          grade={card.isGraded ? (card.grade ?? null) : null}
-          lastKnown={card.currentValue ?? null}
+        <CompsUsedPanel
           compact
+          view={compsUsedForPreferred(preferred, card.salesData)}
+          onEdit={actionHandlers.onOpenSoldComps ? () => actionHandlers.onOpenSoldComps?.(card) : undefined}
+          editLabel={`Enter sold comps for ${card.player}`}
         />
+        {/* The outlook and comps mark read the demo tape, so they step aside for sales the collector entered. */}
+        {!preferred.collectorEntered && (
+          <>
+            <div className="mt-2 text-left">
+              <OutlookBands
+                cardId={card.id}
+                player={card.player}
+                grader={card.isGraded ? (card.gradingCompany ?? 'Other') : 'RAW'}
+                grade={card.isGraded ? (card.grade ?? null) : null}
+                lastKnown={card.currentValue ?? null}
+                compact
+              />
+            </div>
+            <PriceTruthMark
+              cardId={card.id}
+              player={card.player}
+              grader={card.isGraded ? (card.gradingCompany ?? 'Other') : 'RAW'}
+              grade={card.isGraded ? (card.grade ?? null) : null}
+              lastKnown={card.currentValue ?? null}
+              compact
+            />
+          </>
+        )}
         {card.status !== 'sold' && (
           <div className="mt-2">
             <BreakEvenStrip card={card} compact onOpenFull={actionHandlers.onOpenBreakEven} />
