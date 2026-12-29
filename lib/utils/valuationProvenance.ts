@@ -7,6 +7,7 @@ import {
   resolveAnalysisValue,
   selectPreferredValuation,
 } from '../pricing/compConsensus';
+import { collectorCompsFor } from '../pricing/collectorComps';
 import { honestSourceChip } from '../pricing/pricingTruth';
 
 const SOURCE_PRIORITY: Record<ValuationSource, number> = {
@@ -80,6 +81,11 @@ export function applyPricingAnalysisToCard(
   analysis: PricingAnalysis,
   nowMs: number = Date.now(),
 ): CardInventory {
+  // A refresh returns AI or sample sales. It must not replace sales the collector entered.
+  if (collectorCompsFor(card).length > 0) {
+    return analysis.searchUrl ? { ...card, searchUrl: analysis.searchUrl } : card;
+  }
+
   const incomingSource = inferSourceFromAnalysis(analysis, nowMs);
   const incomingTimestamp = analysis.valuationTimestamp || analysis.lastUpdated || new Date(nowMs).toISOString();
   const existingTimestamp = card.valuationTimestamp || card.lastValuationDate;
@@ -144,6 +150,7 @@ export function hasFreshVerifiableValuation(entity: ValuationCoverageEntity, now
   const inferredSource: ValuationSource =
     entity.valuationSource || ((entity.salesData?.length || 0) >= 3 ? 'historical-comps' : 'fallback');
   const ts = toMillis(entity.valuationTimestamp || entity.lastValuationDate);
+  if (collectorCompsFor(entity).length > 0) return false;
   return isVerifiableValuationSource(inferredSource) && !isStale(ts, nowMs);
 }
 
@@ -272,9 +279,12 @@ export function valuationBadgeVariantForEntity(
     valuationSource?: ValuationSource;
     valuationTimestamp?: string;
     lastValuationDate?: string;
+    salesData?: CardInventory['salesData'];
   },
   nowMs: number = Date.now(),
-): DataSourceVariant {
+): DataSourceVariant | undefined {
+  // The app does not check entered sales, so they are neither live nor demo data. The source chip names them.
+  if (collectorCompsFor(entity).length > 0) return undefined;
   return valuationSourceToBadgeVariant(
     entity.valuationSource,
     entity.valuationTimestamp ?? entity.lastValuationDate,

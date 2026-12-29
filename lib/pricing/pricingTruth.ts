@@ -112,6 +112,12 @@ export function honestSourceChip(
   preferred: PreferredValuation,
   liveEbay: boolean = preferRealCompsWhenConfigured(),
 ): PricingTruthSourceChip {
+  if (preferred.collectorEntered) {
+    return {
+      label: preferred.method === 'thin-comp-fallback' ? 'Your comps · thin' : 'Your comps',
+      className: CHIP_SOLD,
+    };
+  }
   if (preferred.method === 'sold-comp-consensus') {
     if (preferred.source === 'ebay-api' && liveEbay) {
       return { label: 'Live comps', className: CHIP_LIVE };

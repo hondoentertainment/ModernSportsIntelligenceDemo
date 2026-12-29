@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { CardInventory } from '../../types';
 import CardGridItem, { CardGridItemProps } from './CardGridItem';
@@ -11,21 +11,36 @@ type VirtualizedGridProps = Omit<CardGridItemProps, 'card' | 'isSelected'> & {
   isItemSelected?: (id: string) => boolean;
 };
 
+/** Matches the md / xl / 2xl column classes below, so a row never wraps and leaves holes. */
+function columnsForWidth(width: number, max: number): number {
+  const fit = width >= 1536 ? 4 : width >= 1280 ? 3 : width >= 768 ? 2 : 1;
+  return Math.min(fit, max);
+}
+
 const VirtualizedGrid: React.FC<VirtualizedGridProps> = ({
   items,
-  columns,
+  columns: maxColumns,
   cardHeight,
   rowGap,
   isItemSelected,
   ...cardItemProps
 }) => {
   const parentRef = useRef<HTMLDivElement>(null);
+  const [columns, setColumns] = useState(() => columnsForWidth(window.innerWidth, maxColumns));
+
+  useEffect(() => {
+    const onResize = () => setColumns(columnsForWidth(window.innerWidth, maxColumns));
+    onResize();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [maxColumns]);
+
   const rowCount = Math.ceil(items.length / columns);
 
   const rowVirtualizer = useVirtualizer({
     count: rowCount,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => cardHeight + rowGap,
+    estimateSize: () => cardHeight,
     overscan: 3,
     gap: rowGap,
     getItemKey: (index) => {
@@ -46,6 +61,9 @@ const VirtualizedGrid: React.FC<VirtualizedGridProps> = ({
           return (
             <div
               key={virtualRow.key}
+              // Cards grow with their pricing panels, so each row reports its real height.
+              ref={rowVirtualizer.measureElement}
+              data-index={virtualRow.index}
               style={{
                 position: 'absolute',
                 top: 0,

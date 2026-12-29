@@ -50,6 +50,8 @@ export interface PreferredValuation {
   freshCompCount: number;
   /** Newest dated sold-comp stamp when tape exists; used by freshness SLA. */
   newestSoldAt?: string | null;
+  /** Every comp behind the mark was typed in by the collector. */
+  collectorEntered?: boolean;
 }
 
 export interface CompUsedRow {
@@ -82,6 +84,17 @@ export const COMPS_USED_THIN =
 
 export const COMPS_USED_CONSENSUS =
   'These sold/historical comps drive the preferred mark (median). Seeded or stale tape is labeled — this is not a live marketplace book.';
+
+export const COMPS_USED_COLLECTOR =
+  'Sales you entered. The median prices this card in your book. The app does not verify them, and they are not a live marketplace feed.';
+
+function allCollectorEntered(sales: SoldCompLike[] | MarketComp[] | undefined): boolean {
+  const usable = (sales ?? []).filter((sale) => usablePrice(sale.price) !== null);
+  return (
+    usable.length > 0 &&
+    usable.every((sale) => 'metadata' in sale && sale.metadata?.enteredBy === 'collector')
+  );
+}
 
 /** Date-only stamps are anchored at local noon; morning clocks can see them as slightly future. */
 const DATE_ONLY_NOON_SLACK_MS = 12 * 60 * 60 * 1000;
@@ -205,6 +218,8 @@ export function selectPreferredValuation(input: {
   const consensus = computeSoldCompConsensus(input.salesData, nowMs);
   const ai = usablePrice(input.aiEstimate);
   const stored = usablePrice(input.storedValue);
+  const collectorEntered = allCollectorEntered(input.salesData);
+  const whose = collectorEntered ? 'you entered ' : '';
 
   if (consensus && consensus.count >= MIN_COMPS_FOR_CONSENSUS && consensus.freshCount >= 1) {
     const source: ValuationSource =
@@ -217,10 +232,11 @@ export function selectPreferredValuation(input: {
       stale: false,
       label: labelFor('sold-comp-consensus', false, false),
       method: 'sold-comp-consensus',
-      rationale: `Median of ${consensus.count} sold comps (${consensus.freshCount} within 90d). Range $${consensus.low}–$${consensus.high}.`,
+      rationale: `Median of ${consensus.count} sold comps ${whose}(${consensus.freshCount} within 90d). Range $${consensus.low}–$${consensus.high}.`,
       compCount: consensus.count,
       freshCompCount: consensus.freshCount,
       newestSoldAt: consensus.newestSoldAt,
+      ...(collectorEntered ? { collectorEntered } : {}),
     };
   }
 
@@ -235,12 +251,15 @@ export function selectPreferredValuation(input: {
       stale: consensus.stale,
       label: labelFor('thin-comp-fallback', consensus.thin, consensus.stale),
       method: 'thin-comp-fallback',
-      rationale: consensus.thin
+      rationale: consensus.thin && collectorEntered
+        ? `Median of ${consensus.count} sold comp${consensus.count === 1 ? '' : 's'} you entered. Add ${MIN_COMPS_FOR_CONSENSUS - consensus.count} more for a firmer mark.`
+        : consensus.thin
         ? `Only ${consensus.count} sold comp${consensus.count === 1 ? '' : 's'} — thin tape. Demo-honest fallback, not a deep book.`
         : `Sold comps exist but none cleared in the last 90 days. Using stale tape median $${consensus.median}.`,
       compCount: consensus.count,
       freshCompCount: consensus.freshCount,
       newestSoldAt: consensus.newestSoldAt,
+      ...(collectorEntered ? { collectorEntered } : {}),
     };
   }
 
@@ -418,7 +437,9 @@ export function compsUsedForPreferred(
     method: preferred.method,
     rows,
     median: consensus?.median ?? preferred.value,
-    disclosure: preferred.method === 'thin-comp-fallback' ? COMPS_USED_THIN : COMPS_USED_CONSENSUS,
+    disclosure: preferred.collectorEntered
+      ? COMPS_USED_COLLECTOR
+      : preferred.method === 'thin-comp-fallback' ? COMPS_USED_THIN : COMPS_USED_CONSENSUS,
     emptyReason: null,
   };
 }
