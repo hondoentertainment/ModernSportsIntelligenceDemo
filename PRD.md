@@ -112,7 +112,7 @@ AppLayout
 | 3 | Watchlist | `/favorites` | Price target tracking, alerts, priority management |
 | 4 | Deep Intelligence | `/deep-search` | AI-powered advanced card search and analysis |
 | 5 | Portfolio Audit | `/audit` | Portfolio performance analysis with AI insights |
-| 6 | PressBox Hub | `/mlb-stats` | MLB statistics, standings, and card correlation |
+| 6 | Player News | `/mlb-stats` | News, milestones, scores, and standings for the players on your cards |
 | 7 | Prospect Trends | `/prospects` | Minor league prospect tracking and breakout prediction |
 | 8 | Player Directory | `/players` | Player search, stats, and card market analysis |
 | 9 | Player Detail | `/players/:id` | Individual player deep-dive analytics |

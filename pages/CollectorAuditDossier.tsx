@@ -61,7 +61,7 @@ const CollectorAuditDossier: React.FC = () => {
   const [includeSold, setIncludeSold] = useState(true);
 
   useEffect(() => {
-    initializeFullInventory();
+    void initializeFullInventory({ auto: true });
   }, [initializeFullInventory]);
 
   const selectedCard = useMemo(

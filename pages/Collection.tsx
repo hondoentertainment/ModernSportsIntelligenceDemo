@@ -26,6 +26,8 @@ import { recordProductEvent } from '../lib/growth/productEvents';
 import { getEbayCardPrice } from '../lib/utils/gemini';
 import { logger } from '../lib/logger';
 import { LEAGUES } from '../constants';
+import ConfirmDialog from '../components/ConfirmDialog';
+import MarkSoldModal from '../components/MarkSoldModal';
 import { useSupabaseInventory } from '../lib/utils/useSupabaseInventory';
 import { syncPortfolio } from '../lib/utils/marketSync';
 import { useFavorites } from '../lib/utils/useFavorites';
@@ -195,6 +197,8 @@ const Collection: React.FC = () => {
 
   const [isPricing, setIsPricing] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [removeIds, setRemoveIds] = useState<string[]>([]);
+  const [isMarkSoldOpen, setIsMarkSoldOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const toggleSelection = (id: string) => {
@@ -281,57 +285,17 @@ const Collection: React.FC = () => {
     });
   };
 
-  const deleteCard = (id: string) => {
-    const card = inventory.find(c => c.id === id);
-    if (!card) return;
-    setConfirmState({
-      open: true,
-      title: 'Remove Asset',
-      message: `Remove "${card.player} (${card.year} ${card.set})" from your collection? This can be undone for 8 seconds.`,
-      onConfirm: () => {
-        removeCard(id);
-        setConfirmState(prev => ({ ...prev, open: false }));
-        showToast('success', `${card.player} removed from collection.`, {
-          onUndo: () => { addCard(card); },
-          undoLabel: 'Undo Remove'
-        });
-      }
-    });
-  };
+  const deleteCard = (id: string) => setRemoveIds([id]);
 
-  // Bulk delete
-  const handleBulkDelete = () => {
-    if (selectedIds.size === 0) return;
-    const cards = inventory.filter(c => selectedIds.has(c.id));
-    setConfirmState({
-      open: true,
-      title: `Remove ${selectedIds.size} Assets`,
-      message: `Remove ${selectedIds.size} selected assets from your collection?`,
-      onConfirm: () => {
-        cards.forEach(c => removeCard(c.id));
-        setConfirmState(prev => ({ ...prev, open: false }));
-        setSelectedIds(new Set());
-        setBulkMode(false);
-        showToast('success', `${cards.length} assets removed.`, {
-          onUndo: () => { cards.forEach(c => addCard(c)); }
-        });
-      }
+  const confirmRemove = () => {
+    const cards = inventory.filter((card) => removeIds.includes(card.id));
+    cards.forEach((card) => removeCard(card.id));
+    setRemoveIds([]);
+    setSelectedIds(new Set());
+    showToast('success', cards.length === 1 ? `${cards[0].player} removed from collection.` : `${cards.length} cards removed from collection.`, {
+      onUndo: () => cards.forEach((card) => addCard(card)),
+      undoLabel: 'Undo Remove',
     });
-  };
-
-  // Bulk export to JSON
-  const handleBulkExport = () => {
-    const cards = bulkMode && selectedIds.size > 0
-      ? inventory.filter(c => selectedIds.has(c.id))
-      : inventory.filter(c => c.status !== 'sold');
-    const blob = new Blob([JSON.stringify(cards, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `msi_collection_${new Date().toISOString().split('T')[0]}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('success', `Exported ${cards.length} cards to JSON.`);
   };
 
   const openLightbox = (card: CardInventory) => setLightboxCard(card);
@@ -796,17 +760,13 @@ const Collection: React.FC = () => {
                       </Link>
                     )}
                     <button
+                      onClick={() => setIsMarkSoldOpen(true)}
                       className="flex items-center gap-2 px-5 py-2 bg-brand-lime text-brand-charcoal rounded-full text-[10px] font-black uppercase tracking-widest hover:bg-white transition-all active:scale-95"
                     >
                       <History size={14} /> Mark Sold
                     </button>
                     <button
-                      onClick={() => {
-                        if (confirm(`Mass delete ${selectedIds.size} assets?`)) {
-                          selectedIds.forEach(id => removeCard(id));
-                          clearSelection();
-                        }
-                      }}
+                      onClick={() => setRemoveIds([...selectedIds])}
                       className="flex items-center gap-2 px-5 py-2 bg-brand-red text-white rounded-full text-[10px] font-black uppercase tracking-widest hover:bg-red-500 transition-all active:scale-95"
                     >
                       <Trash2 size={14} /> Batch Delete
@@ -1147,6 +1107,30 @@ const Collection: React.FC = () => {
               card={priceHistoryCard}
             />
           </Suspense>
+        )}
+
+        <ConfirmDialog
+          isOpen={removeIds.length > 0}
+          title={removeIds.length === 1 ? 'Remove card' : `Remove ${removeIds.length} cards`}
+          message={removeIds.length === 1
+            ? `Remove ${inventory.find((card) => card.id === removeIds[0])?.player ?? 'this card'} from your collection? You can undo this right after.`
+            : `Remove ${removeIds.length} cards from your collection? You can undo this right after.`}
+          confirmLabel="Remove"
+          onConfirm={confirmRemove}
+          onCancel={() => setRemoveIds([])}
+        />
+
+        {isMarkSoldOpen && (
+          <MarkSoldModal
+            cards={inventory.filter((card) => selectedIds.has(card.id) && card.status !== 'sold')}
+            onClose={() => setIsMarkSoldOpen(false)}
+            onSave={updateCard}
+            onDone={(count) => {
+              setIsMarkSoldOpen(false);
+              clearSelection();
+              showToast('success', `${count} ${count === 1 ? 'card' : 'cards'} marked as sold.`);
+            }}
+          />
         )}
 
         {soldCompsCard && (

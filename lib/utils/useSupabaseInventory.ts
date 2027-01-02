@@ -394,10 +394,16 @@ export function useSupabaseInventory() {
         void updateTarget(id, { status: 'acquired' });
     }, [updateTarget]);
 
-    const initializeFullInventory = useCallback(async () => {
+    /**
+     * Fills an empty book with the demo cards. Pages call it on load with
+     * `auto`, which never touches a signed-in account: there the collector has
+     * to press the button. A book that already has cards is left alone.
+     */
+    const initializeFullInventory = useCallback(async (options?: { auto?: boolean }) => {
+        if (options?.auto && isAuthenticated) return;
         if (!isAuthenticated) seedDemoCollectorTape();
+        if (inventory.length > 0) return;
         const { MOCK_CARDS } = await import('../../constants');
-        if (inventory.length > 0 && inventory.length >= MOCK_CARDS.length) return;
 
         const previousInventory = inventory;
         setInventory(MOCK_CARDS);

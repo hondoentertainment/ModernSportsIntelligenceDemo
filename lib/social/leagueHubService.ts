@@ -152,7 +152,7 @@ export interface LeagueTeamDesk {
 }
 
 export const LEAGUE_HUB_DATA_DISCLOSURE =
-  'Seeded 2025-26 desk for collector context. Not a live league feed. Live MLB stats stay on PressBox Hub (/mlb-stats). Card values are demo marks.';
+  'Seeded 2025-26 desk for collector context. Not a live league feed. Live MLB stats stay on Player News (/mlb-stats). Card values are demo marks.';
 
 // ── NFL Mock Data ────────────────────────────────────────────────────────────
 

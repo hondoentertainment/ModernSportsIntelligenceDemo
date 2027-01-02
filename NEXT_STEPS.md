@@ -8,6 +8,12 @@ Production can open without an account. `/login` (and signup, forgot-password, a
 
 The demo session is a local flag. It uses the seeded book, shows a **Demo mode** banner and a **Sign up** link, and does not read or write Supabase user data, start Stripe checkout, or call paid AI. A real sign-in clears the flag and discards the seeded rows before any migration. Labs routes stay off for that session. The seeded tape is synthetic (`demo_synthetic`): the book names an equal-share **trim**, and the two seeded favorites name a **fill**, so index beat, weight gap, and equal share are not stuck on their off copy.
 
+## Player News
+
+`/mlb-stats` and a Dashboard rail show real moves, injuries, debuts, and milestones for the baseball players on held cards and the watchlist. The source is the public MLB Stats API (majors and minors), read in the browser with no key. When a collector's newest sold comp is older than the news, the card is offered for repricing. The page does not predict prices. Baseball only. A name that fits several players is asked about, not guessed.
+
+A signed-in book is never filled with demo cards on load. `npm run check:undefined` fails on a name that is used but never defined, in every page and component.
+
 ## Current state
 
 MSI's **Bloomberg terminal core** is engineering-complete: consensus ledger across Dashboard, War Room, and Audit Dossier; holdings catalysts; Alpha War Room CTA; `/api-licensing` + `/card-show-mode` GA; command palette keeps `/scan` on dashboard. **Eng-safe product waves through [#144](https://github.com/hondoentertainment/ModernSportsIntelligenceDemo/pull/144)** (`3ca10f4`, Phase B–D scaffolds, plus the [#145](https://github.com/hondoentertainment/ModernSportsIntelligenceDemo/pull/145) follow-up) are on `main`. The Phase B pricing-truth UI scaffold ([#141](https://github.com/hondoentertainment/ModernSportsIntelligenceDemo/pull/141), `db907e3`) shipped **without** live flags. Waves 2–5 ([#131](https://github.com/hondoentertainment/ModernSportsIntelligenceDemo/pull/131)–[#139](https://github.com/hondoentertainment/ModernSportsIntelligenceDemo/pull/139)) shipped earlier. Six of seven catalog betas are `live`; only `fractional-vault` remains `beta` for legal sign-off (2026-09 quarterly sweep — no promotions, no new hides).

@@ -23,7 +23,7 @@ const CardImage: React.FC<CardImageProps> = ({ src, playerName, year, manufactur
         <div className={`relative overflow-hidden bg-slate-950 group ${className}`}>
             {/* Premium Shimmer Loading State */}
             {isLoading && !hasError && (
-                <div className="absolute inset-0 z-20 bg-linear-to-r from-transparent via-white/5 to-transparent animate-shimmer"
+                <div className="absolute inset-0 z-20 bg-linear-to-r from-transparent via-white/5 to-transparent pointer-events-none animate-shimmer"
                     style={{ backgroundSize: '200% 100%' }} />
             )}
 

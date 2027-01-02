@@ -59,7 +59,7 @@ const GradingTrackerPage: React.FC = () => {
 
   useEffect(() => {
     if (loading || inventory.length > 0 || !demoBook) return;
-    void initializeFullInventory();
+    void initializeFullInventory({ auto: true });
   }, [loading, inventory.length, demoBook, initializeFullInventory]);
 
   const ladders = useMemo(
