@@ -54,6 +54,11 @@ import { syncPortfolio, SyncProgress } from '../lib/utils/marketSync.ts';
 import { useSupabaseInventory } from '../lib/utils/useSupabaseInventory.ts';
 import { useAlerts } from '../lib/utils/useAlerts.ts';
 import { useFavorites } from '../lib/utils/useFavorites.ts';
+const PriceHistoryModal = lazy(() => import('../components/PriceHistoryModal.tsx'));
+const GradePredictModal = lazy(() => import('../components/GradePredictModal.tsx'));
+const RebalanceAlertModal = lazy(() => import('../components/RebalanceAlertModal.tsx'));
+const AnomalyDetailModal = lazy(() => import('../components/AnomalyDetailModal.tsx'));
+const AchievementModal = lazy(() => import('../components/AchievementModal.tsx'));
 const ReportModal = lazy(() => import('../components/ReportModal.tsx'));
 import MorningBriefingModal from '../components/MorningBriefingModal.tsx';
 import ShareAlphaModal from '../components/ShareAlphaModal.tsx';
@@ -102,8 +107,11 @@ import { WidgetLoadingFallback } from '../components/LazyLoadFallback.tsx';
 import { useAuth } from '../contexts/AuthContext';
 import { fetchPublicProfile } from '../lib/social/socialService';
 import type { CardInventory, UserProfile } from '../types';
+import type { RebalanceAlert } from '../lib/analytics/rebalancingAlertService';
+import type { MarketAnomaly } from '../lib/analytics/anomalyDetectionService';
 
 const HoldingsCatalystRail = lazy(() => import('../components/HoldingsCatalystRail.tsx'));
+const PlayerWireRail = lazy(() => import('../components/players/PlayerWireRail.tsx'));
 const SeasonalWindowRail = lazy(() => import('../components/SeasonalWindowRail.tsx'));
 const PortfolioConcentrationRail = lazy(() => import('../components/PortfolioConcentrationRail.tsx'));
 const RatioIntelligenceRail = lazy(() => import('../components/RatioIntelligenceRail.tsx'));
@@ -151,6 +159,12 @@ const Dashboard: React.FC = () => {
   } = useSupabaseInventory();
   const { favorites } = useFavorites();
   const favoriteIds = useMemo(() => favorites.map((row) => row.cardId), [favorites]);
+
+  const [historyCard, setHistoryCard] = useState<CardInventory | null>(null);
+  const [gradeCard, setGradeCard] = useState<CardInventory | null>(null);
+  const [rebalanceAlert, setRebalanceAlert] = useState<RebalanceAlert | null>(null);
+  const [anomaly, setAnomaly] = useState<MarketAnomaly | null>(null);
+  const [isAchievementOpen, setIsAchievementOpen] = useState(false);
 
   const [realMlbStats, setRealMlbStats] = useState<any[]>([]);
 
@@ -263,9 +277,9 @@ const Dashboard: React.FC = () => {
     }
   }, [inventory.length]);
 
-  // Ensure full inventory is loaded on mount
+  // A demo visitor starts with the demo cards. A signed-in account is never filled for them.
   useEffect(() => {
-    initializeFullInventory();
+    void initializeFullInventory({ auto: true });
   }, [initializeFullInventory]);
 
   const handleSync = useCallback(async () => {
@@ -436,6 +450,7 @@ const Dashboard: React.FC = () => {
           {!isDemoMode && <MarketLedgerStrip inventory={inventory} />}
           <LazyErrorBoundary compact>
             <Suspense fallback={<WidgetLoadingFallback />}>
+              <PlayerWireRail inventory={inventory} targets={targets} />
               <SeasonalWindowRail inventory={inventory} />
               <PortfolioConcentrationRail inventory={inventory} />
               <HoldingsCatalystRail inventory={inventory} />
@@ -1270,7 +1285,7 @@ const Dashboard: React.FC = () => {
               {/* Predictive Alpha Engine */}
               <BreakoutRadar
                 inventory={inventory}
-                onCardClick={(card) => { setPredictiveCard(card); setIsPredictiveOpen(true); }}
+                onCardClick={setHistoryCard}
               />
             </Suspense>
           </LazyErrorBoundary>
@@ -1280,7 +1295,7 @@ const Dashboard: React.FC = () => {
               {/* Multi-Agent Intelligence */}
               <AgentInsightsPanel
                 inventory={inventory}
-                onCardClick={(card) => { setThesisCard(card); setIsThesisOpen(true); }}
+                onCardClick={setHistoryCard}
               />
             </Suspense>
           </LazyErrorBoundary>
@@ -1290,7 +1305,7 @@ const Dashboard: React.FC = () => {
               {/* Liquidity Intelligence */}
               <LiquidityHeatmap
                 inventory={inventory}
-                onCardClick={(card) => { setMarketDepthCard(card); setIsMarketDepthOpen(true); }}
+                onCardClick={setHistoryCard}
               />
             </Suspense>
           </LazyErrorBoundary>
@@ -1300,7 +1315,7 @@ const Dashboard: React.FC = () => {
               {/* Liquidity Pool */}
               <LiquidityPoolWidget
                 inventory={inventory}
-                onInstantBuy={(card) => { setInstantBuyCard(card); setIsInstantBuyOpen(true); }}
+                onInstantBuy={setHistoryCard}
               />
             </Suspense>
           </LazyErrorBoundary>
@@ -1310,7 +1325,7 @@ const Dashboard: React.FC = () => {
               {/* Fiscal Intelligence */}
               <TaxSummaryWidget
                 inventory={inventory}
-                onCardClick={(card) => { setTaxLotCard(card); setIsTaxLotOpen(true); }}
+                onCardClick={setHistoryCard}
               />
             </Suspense>
           </LazyErrorBoundary>
@@ -1320,7 +1335,7 @@ const Dashboard: React.FC = () => {
               {/* Visual Audit Simulation */}
               <GradeAuditWidget
                 inventory={inventory}
-                onCardClick={(card) => { setGradePredCard(card); setIsGradePredOpen(true); }}
+                onCardClick={setGradeCard}
               />
             </Suspense>
           </LazyErrorBoundary>
@@ -1330,7 +1345,7 @@ const Dashboard: React.FC = () => {
               {/* Portfolio Rebalancing */}
               <RebalanceWidget
                 inventory={inventory}
-                onAlertClick={(alert) => { setRebalAlert(alert); setIsRebalAlertOpen(true); }}
+                onAlertClick={setRebalanceAlert}
               />
             </Suspense>
           </LazyErrorBoundary>
@@ -1338,19 +1353,7 @@ const Dashboard: React.FC = () => {
           <LazyErrorBoundary compact>
             <Suspense fallback={<WidgetLoadingFallback />}>
               {/* Auction Sniper Intelligence */}
-              <AuctionSniperWidget
-                inventory={inventory}
-                onListingClick={(listing) => {
-                  setAuctionListing(listing);
-                  getAnalyzeListing()
-                    .then(fn => setAuctionAnalysis(fn(listing)))
-                    .catch(() => {
-                      // Lazy listing analyzer is optional; widget shows the
-                      // empty state until the user retries.
-                    });
-                  setIsAuctionSniperOpen(true);
-                }}
-              />
+              <AuctionSniperWidget />
             </Suspense>
           </LazyErrorBoundary>
 
@@ -1359,7 +1362,7 @@ const Dashboard: React.FC = () => {
               {/* Price History Charts */}
               <PriceHistoryWidget
                 inventory={inventory}
-                onCardClick={(card) => { setPriceHistCard(card); setIsPriceHistOpen(true); }}
+                onCardClick={setHistoryCard}
               />
             </Suspense>
           </LazyErrorBoundary>
@@ -1386,7 +1389,7 @@ const Dashboard: React.FC = () => {
               {/* Market Anomaly Detection */}
               <AnomalyWidget
                 inventory={inventory}
-                onAnomalyClick={(anomaly) => { setAnomalyDetail(anomaly); setIsAnomalyOpen(true); }}
+                onAnomalyClick={setAnomaly}
               />
             </Suspense>
           </LazyErrorBoundary>
@@ -1474,6 +1477,16 @@ const Dashboard: React.FC = () => {
           </section>
         </div>
       )}
+
+      <Suspense fallback={null}>
+        {historyCard && <PriceHistoryModal isOpen onClose={() => setHistoryCard(null)} card={historyCard} />}
+        {gradeCard && <GradePredictModal isOpen onClose={() => setGradeCard(null)} cards={[gradeCard]} />}
+        {rebalanceAlert && (
+          <RebalanceAlertModal isOpen onClose={() => setRebalanceAlert(null)} alert={rebalanceAlert} inventory={inventory} />
+        )}
+        {anomaly && <AnomalyDetailModal isOpen onClose={() => setAnomaly(null)} anomaly={anomaly} inventory={inventory} />}
+        {isAchievementOpen && <AchievementModal isOpen onClose={() => setIsAchievementOpen(false)} inventory={inventory} />}
+      </Suspense>
 
       {/* Report Modal */}
       <Suspense fallback={null}>

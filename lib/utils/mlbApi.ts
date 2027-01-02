@@ -1,4 +1,5 @@
 import { logger } from '../logger';
+import { localDay } from '../pricing/collectorComps';
 import { showToast } from './toast.ts';
 
 const BASE_URL = 'https://statsapi.mlb.com/api/v1';
@@ -52,13 +53,19 @@ export interface MLBStatGroup {
   splits: MLBStatSplit[];
 }
 
+export interface MLBGameSide {
+  team: { id: number; name: string };
+  score?: number;
+  probablePitcher?: { id: number; fullName: string };
+}
+
 export interface MLBGame {
   gamePk: number;
   gameDate: string;
   status: { abstractGameState: string; detailedState: string };
   teams: {
-    away: { team: { id: number; name: string }; score?: number };
-    home: { team: { id: number; name: string }; score?: number };
+    away: MLBGameSide;
+    home: MLBGameSide;
   };
   venue?: { id: number; name: string };
 }
@@ -128,10 +135,15 @@ export interface PressBoxBreakoutProbability {
   timeline: string;
 }
 
+/** The season with real games in it: this year from April on, last year before that. */
+export function lastPlayedSeason(now: Date = new Date()): number {
+  return now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+}
+
 // ─── MLB Stats API functions ─────────────────────────────────────────────────
 
 export async function getLiveGames(signal?: AbortSignal): Promise<MLBGame[]> {
-  const today = new Date().toISOString().split('T')[0];
+  const today = localDay();
   const response = await fetch(`${BASE_URL}/schedule/games/?sportId=1&date=${today}`, { signal });
   if (!response.ok) {
     throw new Error(`Failed to fetch live games: ${response.status} ${response.statusText}`);
@@ -153,7 +165,7 @@ export async function searchMLBPlayers(query: string, signal?: AbortSignal): Pro
   return data.people ?? [];
 }
 
-export async function getPlayerStats(playerId: number, season = 2024, signal?: AbortSignal): Promise<MLBStatGroup[]> {
+export async function getPlayerStats(playerId: number, season = lastPlayedSeason(), signal?: AbortSignal): Promise<MLBStatGroup[]> {
   const response = await fetch(
     `${BASE_URL}/people/${playerId}/stats?stats=season&group=hitting,pitching&season=${season}`,
     { signal }
@@ -167,7 +179,7 @@ export async function getPlayerStats(playerId: number, season = 2024, signal?: A
 
 export async function getStandings(signal?: AbortSignal): Promise<MLBStandingRecord[]> {
   const response = await fetch(
-    `${BASE_URL}/standings?leagueId=103,104&season=2024&standingsTypes=regularSeason`,
+    `${BASE_URL}/standings?leagueId=103,104&season=${lastPlayedSeason()}&standingsTypes=regularSeason&hydrate=division`,
     { signal }
   );
   if (!response.ok) {
@@ -183,7 +195,7 @@ export async function getLeagueLeaders(
   signal?: AbortSignal
 ): Promise<MLBLeagueLeader[]> {
   const response = await fetch(
-    `${BASE_URL}/stats/leaders?leaderCategories=${statType}&statGroup=${statGroup}&season=2024&sportId=1`,
+    `${BASE_URL}/stats/leaders?leaderCategories=${statType}&statGroup=${statGroup}&season=${lastPlayedSeason()}&sportId=1`,
     { signal }
   );
   if (!response.ok) {
@@ -219,7 +231,7 @@ export async function getPlayByPlay(gamePk: number, signal?: AbortSignal): Promi
  * Fetch probable pitchers for today's games
  */
 export async function getProbablePitchers(
-  date: string = new Date().toISOString().split('T')[0],
+  date: string = localDay(),
   signal?: AbortSignal
 ): Promise<MLBGame[]> {
   const response = await fetch(
@@ -236,15 +248,8 @@ export async function getProbablePitchers(
 /**
  * Get the official MLB headshot URL for a player
  * @param playerId The MLB player ID
- * @param size The size of the image (66x90, 213x320, or 426x640)
  */
 export function getAthleteHeadshotUrl(playerId: number, _size: 'small' | 'medium' | 'large' = 'medium'): string {
-  const _sizeMap = {
-    small: '66x90',
-    medium: '213x320',
-    large: '426x640'
-  };
-  void sizeMap[size]; // size param kept for API compatibility
   return `https://img.mlbstatic.com/mlb-photos/image/upload/d_people:generic:headshot:67:current.png/w_426,q_auto:best/v1/people/${playerId}/headshot/67/current`;
 }
 

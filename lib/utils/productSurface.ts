@@ -161,8 +161,8 @@ export const COMMAND_ROUTES = [
   },
   {
     id: 'nav-mlb-stats',
-    label: 'Go to PressBox Hub',
-    description: 'Live MLB data, player lookup, and performance context',
+    label: 'Go to Player News',
+    description: 'Call-ups, trades, injuries, debuts, and milestones for your players',
     path: '/mlb-stats',
     keywords: ['mlb', 'stats', 'baseball'],
   },

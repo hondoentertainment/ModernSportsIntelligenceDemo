@@ -38,6 +38,9 @@ jobs:
       - name: TypeScript strict
         run: npm run typecheck:strict
 
+      - name: Undefined names in every page and component
+        run: npm run check:undefined
+
       - name: Lint
         run: npm run lint
 

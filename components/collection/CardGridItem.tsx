@@ -118,11 +118,14 @@ const CardGridItem: React.FC<CardGridItemProps> = React.memo(({
       {onToggleSelect && (
         <button
           type="button"
+          role="checkbox"
+          aria-checked={!!isSelected}
+          aria-label={`Select ${card.player}`}
           onClick={e => {
             e.preventDefault();
             onToggleSelect(card.id);
           }}
-          className={`absolute top-6 left-6 z-20 w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all ${isSelected ? 'bg-brand-lime border-brand-lime text-brand-charcoal' : 'bg-black/50 border-white/20 text-transparent hover:border-white/50 opacity-0 group-hover:opacity-100'}`}
+          className={`absolute top-6 left-6 z-20 w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all ${isSelected ? 'bg-brand-lime border-brand-lime text-brand-charcoal' : 'bg-black/50 border-white/20 text-transparent hover:border-white/50 opacity-0 group-hover:opacity-100 focus-visible:opacity-100'}`}
         >
           <CheckCircle2 size={16} strokeWidth={3} />
         </button>
@@ -192,7 +195,8 @@ const CardGridItem: React.FC<CardGridItemProps> = React.memo(({
             e.preventDefault();
             deleteCard(card.id);
           }}
-          className="absolute top-6 right-6 p-3 bg-brand-red/10 text-brand-red rounded-xl opacity-0 group-hover:opacity-100 transition-opacity hover:bg-brand-red hover:text-white backdrop-blur-md"
+          aria-label={`Remove ${card.player}`}
+          className="absolute top-6 right-6 p-3 bg-brand-red/10 text-brand-red rounded-xl opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-brand-red hover:text-white backdrop-blur-md"
         >
           <Trash2 size={20} />
         </button>
@@ -202,7 +206,8 @@ const CardGridItem: React.FC<CardGridItemProps> = React.memo(({
             setEditingAsset(card);
             setIsAssetModalOpen(true);
           }}
-          className="absolute top-6 right-20 p-3 bg-brand-charcoal/30 text-white rounded-xl opacity-0 group-hover:opacity-100 transition-opacity hover:bg-brand-charcoal hover:text-brand-lime backdrop-blur-md"
+          aria-label={`Edit ${card.player}`}
+          className="absolute top-6 right-20 p-3 bg-brand-charcoal/30 text-white rounded-xl opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-brand-charcoal hover:text-brand-lime backdrop-blur-md"
         >
           <Edit3 size={20} />
         </button>
@@ -211,7 +216,8 @@ const CardGridItem: React.FC<CardGridItemProps> = React.memo(({
             e.preventDefault();
             toggleFavorite(card);
           }}
-          className={`absolute top-6 right-34 p-3 rounded-xl transition-all backdrop-blur-md ${isFavorite(card.id) ? 'bg-amber-500/20 text-amber-400 opacity-100' : 'bg-brand-charcoal/30 text-white opacity-0 group-hover:opacity-100 hover:bg-amber-500/20 hover:text-amber-400'}`}
+          aria-label={`${isFavorite(card.id) ? 'Remove' : 'Add'} ${card.player} ${isFavorite(card.id) ? 'from' : 'to'} favorites`}
+          className={`absolute top-6 right-34 p-3 rounded-xl transition-all backdrop-blur-md ${isFavorite(card.id) ? 'bg-amber-500/20 text-amber-400 opacity-100' : 'bg-brand-charcoal/30 text-white opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-amber-500/20 hover:text-amber-400'}`}
         >
           <Star size={20} fill={isFavorite(card.id) ? 'currentColor' : 'none'} />
         </button>
@@ -220,7 +226,7 @@ const CardGridItem: React.FC<CardGridItemProps> = React.memo(({
             e.preventDefault();
             handleAddToWatchlist(card);
           }}
-          className="absolute top-6 right-48 p-3 bg-brand-charcoal/30 text-white rounded-xl opacity-0 group-hover:opacity-100 transition-opacity hover:bg-brand-charcoal hover:text-brand-lime backdrop-blur-md"
+          className="absolute top-6 right-48 p-3 bg-brand-charcoal/30 text-white rounded-xl opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-brand-charcoal hover:text-brand-lime backdrop-blur-md"
           title="Add to Watchlist"
         >
           <Target size={20} />
@@ -232,7 +238,7 @@ const CardGridItem: React.FC<CardGridItemProps> = React.memo(({
               setEditingAsset({ ...card, status: 'sold' });
               setIsAssetModalOpen(true);
             }}
-            className="absolute top-6 left-6 p-3 bg-brand-red/10 text-brand-red rounded-xl opacity-0 group-hover:opacity-100 transition-opacity hover:bg-brand-red hover:text-white backdrop-blur-md"
+            className="absolute top-20 right-6 p-3 bg-brand-red/10 text-brand-red rounded-xl opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-brand-red hover:text-white backdrop-blur-md"
             title="Mark as Sold"
           >
             <Tag size={20} />
